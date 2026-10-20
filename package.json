@@ -1,0 +1,10 @@
+{
+  "name": "mediciq-chat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Netlify Functions des RS-Bereichs von medicIQ (KI-Tutor /rs-tutor, alter Fallbeispiel-Simulator, Einsatz-Simulator /einsatz/)",
+  "dependencies": {
+    "@memberstack/admin": "^1.3.0",
+    "@netlify/blobs": "^10.7.13"
+  }
+}
