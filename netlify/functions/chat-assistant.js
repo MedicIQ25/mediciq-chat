@@ -1,30 +1,26 @@
 // netlify/functions/chat-assistant.js
-export async function handler(event) {
-  // Erlaubte Aufrufer (Webflow + deine Domain)
-  const ALLOWED_ORIGINS = [
-    'https://www.mediciq.de',
-    'https://mediciq.de',
-    'https://mediciq.webflow.io',
-    // optional: 'https://<dein-site-name>.netlify.app',
-  ];
-  const reqOrigin = event.headers.origin || event.headers.Origin || '';
-  const allowOrigin = ALLOWED_ORIGINS.includes(reqOrigin) ? reqOrigin : ALLOWED_ORIGINS[0];
+// Wird derzeit von keiner Seite aufgerufen; abgesichert wie chat, damit niemand von aussen OpenAI nutzt.
+const { kiHeaders, kiPruefen } = require('./_shared/kiSchutz');
 
-  const headers = {
-    'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Methods': 'POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Vary': 'Origin',
-    'Content-Type': 'application/json'
-  };
+exports.handler = async function (event) {
+  // Erlaubte Aufrufer: nur die medicIQ-Seiten (www.mediciq.de, mediciq.de, mediciq.webflow.io)
+  const headers = kiHeaders(event);
 
   // Preflight
   if (event.httpMethod === 'OPTIONS') {
     return { statusCode: 204, headers, body: '' };
   }
 
+  if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+  }
+
+  // Nur angemeldete Mitglieder (Memberstack-Token), zählt beim Tageslimit wie chat
+  const sperre = await kiPruefen(event, headers, 'chat');
+  if (sperre) return sperre;
+
   try {
-    const { message } = JSON.parse(event.body || '{}');
+    const message = String(JSON.parse(event.body || '{}').message || '').trim().slice(0, 2000);
     if (!message) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'message fehlt' }) };
     }
@@ -84,4 +80,4 @@ export async function handler(event) {
   } catch (err) {
     return { statusCode: 500, headers, body: JSON.stringify({ error: err.message }) };
   }
-}
+};

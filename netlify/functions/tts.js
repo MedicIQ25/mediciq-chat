@@ -1,25 +1,35 @@
 // netlify/functions/tts.js
 const https = require('https');
+const { kiHeaders, kiPruefen } = require('./_shared/kiSchutz');
 
 exports.handler = async (event) => {
-  const headers = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type",
-    "Content-Type": "audio/mpeg"
-  };
+  // CORS nur für die medicIQ-Seiten; Fehler kommen als JSON, die Sprachausgabe als MP3
+  const headers = kiHeaders(event);
+  const audioHeaders = Object.assign({}, headers, { "Content-Type": "audio/mpeg" });
 
   if (event.httpMethod === 'OPTIONS') {
     return { statusCode: 204, headers, body: '' };
   }
 
+  if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+  }
+
+  // Nur angemeldete Mitglieder (Memberstack-Token im Authorization-Header), mit Tageslimit.
+  // Der alte Fallbeispiel-Simulator (public/app.js) sendet keinen Token – sein Vorlese-Knopf bleibt dann still.
+  const sperre = await kiPruefen(event, headers, 'tts');
+  if (sperre) return sperre;
+
   try {
     // Hier lesen wir jetzt auch die "voice" (Stimme) aus, die die App schickt
-    const { text, voice } = JSON.parse(event.body || '{}');
-    
-    if (!text) return { statusCode: 400, body: "Text fehlt" };
+    const anfrage = JSON.parse(event.body || '{}');
+    // gekürzt, damit niemand riesige Texte auf unsere Kosten vorlesen lässt
+    const text = String(anfrage.text || '').trim().slice(0, 1500);
+
+    if (!text) return { statusCode: 400, headers, body: JSON.stringify({ error: "Text fehlt" }) };
 
     // Standard-Fallback, falls keine Stimme gewählt wurde
-    const selectedVoice = voice || "onyx"; 
+    const selectedVoice = String(anfrage.voice || "onyx").slice(0, 20);
     const apiKey = process.env.OPENAI_API_KEY;
 
     return new Promise((resolve, reject) => {
@@ -36,7 +46,7 @@ exports.handler = async (event) => {
                 const buffer = Buffer.concat(chunks);
                 resolve({
                     statusCode: 200,
-                    headers,
+                    headers: audioHeaders,
                     body: buffer.toString('base64'),
                     isBase64Encoded: true
                 });
@@ -51,7 +61,7 @@ exports.handler = async (event) => {
         req.write(JSON.stringify({
             model: "tts-1-hd",
             input: text,
-            voice: selectedVoice, 
+            voice: selectedVoice,
             speed: 1.05 // Ein Hauch schneller (5%) wirkt oft natürlicher und spart Zeit
         }));
         req.end();

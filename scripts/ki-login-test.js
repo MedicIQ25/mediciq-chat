@@ -1,5 +1,5 @@
-/* Test der Login-Pflicht und des Tageslimits der KI-Endpunkte (gemeinsame Logik in
- * netlify/functions/_shared/kiSchutz.js und memberAuth.js):
+/* Test der Login-Pflicht und des Tageslimits der KI-Endpunkte chat, tts und chat-assistant
+ * (gemeinsame Logik in netlify/functions/_shared/kiSchutz.js und memberAuth.js):
  * - ohne Token oder mit ungültigem Token: 401, OpenAI wird nicht aufgerufen
  * - mit gültigem Token: 200 und die Antwort der KI
  * - CORS nur für www.mediciq.de, mediciq.de und mediciq.webflow.io (fremde Seiten bekommen www.mediciq.de),
@@ -60,11 +60,32 @@ global.fetch = async (url, optionen) => {
     const body = JSON.parse(optionen.body);
     openaiAnfragen.push(body);
     if (openaiStatus !== 200) return { ok: false, status: openaiStatus, text: async () => '{"error":{"message":"Rate limit"}}' };
+    if (String(url).endsWith('/v1/responses')) return { ok: true, status: 200, json: async () => ({ id: 'r1', status: 'completed', output: [{ type: 'output_text', text: { value: 'Antwort des Assistenten' } }] }) };
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Das Herz pumpt **Blut**.' } }] }) };
+};
+// Nachgebaute Sprachausgabe von OpenAI (tts nutzt https.request statt fetch)
+const ttsAnfragen = [];
+require('https').request = (url, optionen, rueckruf) => {
+    if (url !== 'https://api.openai.com/v1/audio/speech') throw new Error('unerwarteter Aufruf ' + url);
+    const { EventEmitter } = require('events');
+    const req = new EventEmitter();
+    let body = '';
+    req.write = (d) => { body += d; };
+    req.end = () => {
+        ttsAnfragen.push(JSON.parse(body));
+        const res = new EventEmitter();
+        rueckruf(res);
+        res.emit('data', Buffer.from('MP3'));
+        res.emit('end');
+    };
+    return req;
 };
 
 const W = path.join(__dirname, '..', 'netlify', 'functions');
 const chat = require(path.join(W, 'chat')).handler;
+const tts = require(path.join(W, 'tts')).handler;
+const assistent = require(path.join(W, 'chat-assistant')).handler;
+process.env.OPENAI_ASSISTANT_ID = 'asst_test';
 const { APP_ID } = require(path.join(W, '_shared', 'memberAuth'));
 
 const anfrage = (token, body, herkunft, methode) => {
@@ -184,6 +205,28 @@ async function schluesselserver() {
         s.schliessen();
         memberstackModus = 'nachgebaut';
     }
+
+    console.log('tts');
+    r = await tts(anfrage(null, { text: 'Hallo', voice: 'nova' }));
+    pruefe(r.statusCode === 401 && ttsAnfragen.length === 0, 'tts ohne Token: 401 ohne OpenAI: ' + r.statusCode);
+    pruefe(r.headers['Content-Type'] === 'application/json', 'tts-Fehler kommen als JSON');
+    r = await tts(anfrage('falsch', { text: 'Hallo' }));
+    pruefe(r.statusCode === 401 && ttsAnfragen.length === 0, 'tts mit ungültigem Token: 401: ' + r.statusCode);
+    r = await tts(anfrage('t-mem_tts', { text: 'Hallo', voice: 'nova' }));
+    pruefe(r.statusCode === 200 && r.isBase64Encoded && Buffer.from(r.body, 'base64').toString() === 'MP3', 'tts mit Token: 200 und MP3: ' + r.statusCode);
+    pruefe(r.headers['Content-Type'] === 'audio/mpeg' && r.headers['Access-Control-Allow-Origin'] === 'https://mediciq.webflow.io', 'tts: MP3-Header und CORS nur medicIQ');
+    pruefe(ttsAnfragen[0] && ttsAnfragen[0].input === 'Hallo' && ttsAnfragen[0].voice === 'nova', 'tts: Text und Stimme gehen an OpenAI');
+    r = await tts(anfrage('t-mem_tts', { text: 'y'.repeat(9000) }));
+    pruefe(r.statusCode === 200 && ttsAnfragen[ttsAnfragen.length - 1].input.length === 1500, 'tts: langer Text auf 1500 Zeichen gekürzt');
+    r = await tts(anfrage(null, {}, 'https://boese.example', 'OPTIONS'));
+    pruefe(r.statusCode === 204 && r.headers['Access-Control-Allow-Origin'] === 'https://www.mediciq.de', 'tts: fremde Seite bekommt kein CORS mehr (bisher *)');
+
+    console.log('chat-assistant');
+    const vorAssistent = openaiAnfragen.length;
+    r = await assistent(anfrage(null, { message: 'Hallo' }));
+    pruefe(r.statusCode === 401 && openaiAnfragen.length === vorAssistent, 'chat-assistant ohne Token: 401 ohne OpenAI: ' + r.statusCode);
+    r = await assistent(anfrage('t-mem_assistent', { message: 'Hallo' }));
+    pruefe(r.statusCode === 200 && JSON.parse(r.body).reply === 'Antwort des Assistenten', 'chat-assistant mit Token: 200: ' + r.statusCode + ' ' + r.body);
 
     console.log(fehler ? fehler + ' Fehler' : 'Alles in Ordnung');
     process.exit(fehler ? 1 : 0);
