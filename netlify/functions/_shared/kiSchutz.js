@@ -45,7 +45,10 @@ function speicher(event) {
     try {
         const blobs = require('@netlify/blobs');
         try { blobs.connectLambda(event); } catch (e) { /* lokal ohne Netlify */ }
-        return blobs.getStore({ name: 'ki-nutzung', consistency: 'strong' });
+        // Ohne consistency 'strong': nach connectLambda fehlt in Lambda-Funktionen die uncachedEdgeURL, dann
+        // scheitert jeder Zugriff und das Tageslimit fällt still aus (medicIQ-notsan-engine efa4f9e/73d50b4).
+        // Der Zähler kann dadurch an anderen Standorten bis zu 60 s alt sein; für ein Tageslimit reicht das.
+        return blobs.getStore({ name: 'ki-nutzung' });
     } catch (e) {
         console.error('KI-Tageslimit: Blob-Speicher nicht verfügbar:', e.message);
         return null;

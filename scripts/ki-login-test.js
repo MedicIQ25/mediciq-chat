@@ -34,15 +34,19 @@ const fakeMemberstack = {
         return { id: token.slice(2) };
     }
 };
-// Nachgebauter Blob-Speicher (ein gemeinsamer Inhalt für alle getStore-Aufrufe)
+// Nachgebauter Blob-Speicher (ein gemeinsamer Inhalt für alle getStore-Aufrufe). Wie der echte Client nach
+// connectLambda scheitert er bei consistency 'strong' an jedem Zugriff.
 const BLOBS = new Map();
 let blobsKaputt = false;
 const fakeBlobs = {
     connectLambda: () => {},
-    getStore: ({ name }) => ({
-        get: async (k) => { if (blobsKaputt) throw new Error('Störung'); return BLOBS.has(name + ':' + k) ? JSON.parse(BLOBS.get(name + ':' + k)) : null; },
-        setJSON: async (k, v) => { if (blobsKaputt) throw new Error('Störung'); BLOBS.set(name + ':' + k, JSON.stringify(v)); }
-    })
+    getStore: ({ name, consistency }) => {
+        const kaputt = () => blobsKaputt || consistency === 'strong';
+        return {
+            get: async (k) => { if (kaputt()) throw new Error('Störung'); return BLOBS.has(name + ':' + k) ? JSON.parse(BLOBS.get(name + ':' + k)) : null; },
+            setJSON: async (k, v) => { if (kaputt()) throw new Error('Störung'); BLOBS.set(name + ':' + k, JSON.stringify(v)); }
+        };
+    }
 };
 const laden = Module._load;
 const echtesMemberstack = require('@memberstack/admin');
