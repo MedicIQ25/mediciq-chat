@@ -3910,7 +3910,7 @@ const RS_SCENARIOS = {
             id: "rs_gyn_01",
             env: "home",
             sceneCategory: "schlafzimmer",
-            patientSound: "moaning",
+            patientSound: "wehe_atmen",
             sex: "w",
             age: 26,
             ageUnit: "J",

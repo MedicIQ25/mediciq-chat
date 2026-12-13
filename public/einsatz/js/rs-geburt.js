@@ -32,8 +32,8 @@ function gynCfg() { return (p.activeCase && p.activeCase.gyn) || {}; }
 const GYN_FENSTER_MAP = { kopf_angesehen: 'kopf_sichtbar', vaginal: 'vaginal_unters', vorbereitet: 'geburt_vorbereiten', mitpressen: 'mitpressen',
     kopf_kontrolliert: 'kopf_fuehren', gezogen: 'kind_ziehen', nb_warm: 'nb_waerme', abgesaugt: 'nb_absaugen', apgar: 'apgar',
     abgenabelt: 'abnabeln', blutung: 'blutung_pp', plazenta: 'plazenta' };
-// Geräusche aus dem ElevenLabs-Auftrag – erst eintragen, wenn die Dateien in assets/geburt/ liegen.
-const GYN_TOENE = {};
+// Geräusche aus dem ElevenLabs-Auftrag (von Daniel ausgewählt)
+const GYN_TOENE = { wehe: asset('geraeusche/wehe_atmen.mp3'), presswehe: asset('geraeusche/presswehe.mp3'), schrei: asset('geraeusche/neugeborenes_schrei.mp3') };
 function gynFensterAktiv() { return !!(window.GeburtFenster && p.activeCase && p.activeCase.gyn && p.activeCase.gyn.geburt); }
 function gynKnopfSichtbar(a) {
     if (a.token === 'geburt_fenster') return gynFensterAktiv();

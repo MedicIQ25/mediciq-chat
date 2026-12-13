@@ -148,9 +148,25 @@ function playAmbientSound(env) {
     currentAmbientSound.volume = ['traffic', 'club', 'factory', 'work'].includes(env) ? 0.25 : 0.08;
     if (!isMuted) currentAmbientSound.play().catch(() => {});
 }
+// C1: eigene Geräusche für Frauen und Kinder (ElevenLabs, von Daniel ausgewählt) – assets/geraeusche/<name>.mp3.
+// Ein Fall kann sie direkt als patientSound nennen; sonst ersetzt die Figur Stöhnen/Schreien:
+// Frauen stöhnen nicht mehr mit der Männerstimme, Kinder weinen statt zu stöhnen.
+// Schulkind weint: keiner der ersten Kandidaten passte (Daniel 13.12.2026) – bis zur neuen Auswahl still statt Männerstöhnen.
+const C1_GERAEUSCHE = ['frau_stoehnt', 'wehe_atmen', 'saeugling_wimmert', 'kleinkind_weint', 'krupp_husten', 'kind_luftnot'];
+function c1GeraeuschFuerFigur(type) {
+    if (!p.activeCase || !['moaning', 'screaming'].includes(type) || typeof figurFuerFall !== 'function') return type;
+    const figur = figurFuerFall(p.activeCase);
+    if (figur === 'saeugling') return type === 'screaming' ? 'kleinkind_weint' : 'saeugling_wimmert';
+    if (figur === 'kleinkind') return 'kleinkind_weint';
+    if (figur === 'schulkind') return C1_GERAEUSCHE.includes('schulkind_weint') ? 'schulkind_weint' : '';
+    if (type === 'moaning' && ['frau', 'schwangere', 'seniorin', 'jugendliche'].includes(figur)) return 'frau_stoehnt';
+    return type;
+}
 function playPatientSound(type) {
     if (currentPatientSound) { currentPatientSound.pause(); currentPatientSound.currentTime = 0; }
-    const file = { moaning: 'pat_moaning.mp3', screaming: 'pat_screaming.mp3', mumbling: 'pat_mumbling.mp3' }[type];
+    type = c1GeraeuschFuerFigur(type);
+    const file = C1_GERAEUSCHE.includes(type) ? `geraeusche/${type}.mp3`
+        : { moaning: 'pat_moaning.mp3', screaming: 'pat_screaming.mp3', mumbling: 'pat_mumbling.mp3' }[type];
     if (!file || p.isArrest || p.gcs <= 3) return;
     currentPatientSound = new Audio(asset(file)); currentPatientSound.loop = true; currentPatientSound.volume = 0.45;
     if (!isMuted) currentPatientSound.play().catch(() => {});
