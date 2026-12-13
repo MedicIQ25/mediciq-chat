@@ -3569,9 +3569,6 @@ const RS_SCENARIOS = {
                 { tokens: ["waerme"], text: "Wärmeerhalt (Hypothermiegefahr beim Kleinkind!)", letter: "E", weight: 30, critical: true },
                 { tokens: ["entkleiden_oben"], text: "Nasse Kleidung entfernt", letter: "E", weight: 15, critical: false }
             ],
-            contraActions: [
-                { token: "kuehlung", text: "Kühlung bei Verbrühung (Kind, ca. 15–20 % KOF) – der Rettungsdienst kühlt nicht aktiv (Unterkühlungsgefahr), eine begonnene Kühlung wird beendet.", weight: 15 }
-            ],
             mouthState: "clear",
             pupils: "normal",
             flags: { trauma: true, burn: true },

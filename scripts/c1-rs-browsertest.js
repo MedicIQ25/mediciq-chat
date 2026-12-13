@@ -364,7 +364,8 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
             const lern = await page.evaluate(() => p.activeCase.lernziel);
             if (id === 'rs_sids_01') pruefe(lern.includes('15:2') && !lern.includes('30:2'), 'N2: Lernziel 15:2');
             if (id === 'rs_verbruehung_kind') {
-                pruefe(/Keine Kühlung/.test(lern) && hat(erg.events, 'Kontraindiziert: Kühlung'), 'N3: Lernziel und Abzug fürs Kühlen');
+                // Prüfseite: bei N2/N3 ändert sich nur der Lernziel-Text, die Bewertung bleibt wie bisher (kein Abzug fürs Kühlen)
+                pruefe(/Keine Kühlung/.test(lern) && !hat(erg.events, 'Kühlung'), 'N3: neues Lernziel, Bewertung unverändert');
             }
             await page.close();
         }
