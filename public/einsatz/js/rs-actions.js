@@ -13,6 +13,8 @@
 //   needsUpperSkin / needsLowerSkin   nur möglich, wenn Oberkörper/Beine entkleidet sind
 //   toggleable + activeFlag            Maßnahme kann wieder beendet werden (z.B. Sauerstoff)
 //   therapy         zählt als "Handlung" für die SINNHAFT-Übergabe (Schritt H)
+//   onlyFor         nur in diesem Thema sichtbar und gewertet (z.B. 'gyn' = Geburt & Gyn). Ohne das
+//                   Feld gilt die Maßnahme überall. So bleiben bestehende Fälle unverändert.
 // ==========================================================================================
 
 // Bilder/Töne liegen komprimiert im eigenen Ordner (public/einsatz/assets). Über window.RS_ASSET_BASE
@@ -35,7 +37,10 @@ const ACTIONS = {
         { label: '🚑 Notarzt nachfordern', token: 'call_nef', time: 2 },
         { label: '🚒 Feuerwehr nachfordern', token: 'call_fw', time: 2 },
         { label: '🚓 Polizei nachfordern', token: 'call_pol', time: 2 },
-        { label: 'In den RTW verlegen', token: 'toggle_rtw', time: 3, toggleable: true, activeFlag: 'inRTW', therapy: true }
+        { label: 'In den RTW verlegen', token: 'toggle_rtw', time: 3, toggleable: true, activeFlag: 'inRTW', therapy: true },
+        // Geburt & Gyn (nur im Thema 'gyn' sichtbar)
+        { label: '🤱 Hebamme nachfordern', token: 'call_hebamme', time: 2, onlyFor: 'gyn' },
+        { label: 'Nach Kindsbewegungen und Mutterpass fragen', token: 'mutterpass', time: 3, onlyFor: 'gyn' }
     ],
     X: [
         { label: 'Kritische Blutungen suchen', token: 'X-Check', needsUpperSkin: true, needsLowerSkin: true },
@@ -46,7 +51,9 @@ const ACTIONS = {
           targets: [{ v: 'links-arm', l: 'Linker Arm' }, { v: 'rechts-arm', l: 'Rechter Arm' }, { v: 'links-bein', l: 'Linkes Bein' }, { v: 'rechts-bein', l: 'Rechtes Bein' }] },
         { label: 'Nasenbluten versorgen', token: 'nasenbluten', time: 4, therapy: true },
         { label: 'Fremdkörper stabilisieren (umpolstern)', token: 'fremdk_stabi', needsMaterial: true, mat: ['Verbandpäckchen', 'Polstermaterial', 'Fixierbinde'], time: 6, therapy: true },
-        { label: 'Fremdkörper herausziehen', token: 'fremdk_raus', time: 2 }
+        { label: 'Fremdkörper herausziehen', token: 'fremdk_raus', time: 2 },
+        { label: 'Sterile Vorlage einlegen (bzw. Fritsch-Lagerung)', token: 'sterile_vorlage', needsMaterial: true, mat: ['Sterile Vorlage / große sterile Kompressen', 'Einmalunterlage'], time: 4, therapy: true, onlyFor: 'gyn' },
+        { label: 'Scheide austamponieren', token: 'tamponade', time: 3, onlyFor: 'gyn' }
     ],
     A: [
         { label: 'Mundraum inspizieren', token: 'mundraum', time: 0 },
@@ -81,7 +88,9 @@ const ACTIONS = {
         { label: 'Flach lagern', token: 'flach', time: 2, therapy: true },
         { label: 'Bauchdecke entlasten (Knierolle)', token: 'knierolle', time: 2, therapy: true },
         { label: 'Zugang & Infusion für NA vorbereiten', token: 'iv_vorbereiten', needsMaterial: true, mat: ['Venenverweilkanüle', 'Stauschlauch', 'Desinfektion', 'Vollelektrolytlösung + Infusionssystem'], time: 10, therapy: true },
-        { label: 'Zu trinken geben', token: 'trinken', time: 4, therapy: true }
+        { label: 'Zu trinken geben', token: 'trinken', time: 4, therapy: true },
+        { label: 'Linksseitenlage (bzw. Kippung nach links)', token: 'linksseitenlage', time: 3, therapy: true, onlyFor: 'gyn' },
+        { label: 'Gebärmutter von Hand nach links schieben', token: 'uterus_links', time: 3, therapy: true, onlyFor: 'gyn' }
     ],
     D: [
         { label: 'Pupillen prüfen', token: 'Neuro', time: 2 },
@@ -92,7 +101,8 @@ const ACTIONS = {
         { label: 'Meningismus prüfen', token: 'meningismus', time: 3 },
         { label: 'Stabile Seitenlage', token: 'ssl', time: 3, therapy: true },
         { label: 'Glukose oral geben', token: 'glukose_oral', needsMaterial: true, mat: ['Glukose-Gel / Traubenzucker / Saft'], time: 4, therapy: true },
-        { label: 'Vor Verletzungen schützen (Krampfanfall)', token: 'schutz_krampf', time: 3, therapy: true }
+        { label: 'Vor Verletzungen schützen (Krampfanfall)', token: 'schutz_krampf', time: 3, therapy: true },
+        { label: 'Reizabschirmung (Licht dämpfen, Ruhe, keine Hektik)', token: 'reizabschirmung', time: 3, therapy: true, onlyFor: 'gyn' }
     ],
     E: [
         { label: 'Bodycheck (Ganzkörperuntersuchung)', token: 'bodycheck', time: 12 },
@@ -109,7 +119,8 @@ const ACTIONS = {
           targets: [{ v: 'arm-rechts', l: 'Rechter Arm' }, { v: 'arm-links', l: 'Linker Arm' }, { v: 'bein-rechts', l: 'Rechtes Bein' }, { v: 'bein-links', l: 'Linkes Bein' }] },
         { label: 'Alu-Polsterschiene (SAM-Splint)', token: 'alu_schiene', needsMaterial: true, mat: ['Alu-Polsterschiene', 'Fixierbinde'], time: 8, therapy: true,
           targets: [{ v: 'arm-rechts', l: 'Rechter Arm' }, { v: 'arm-links', l: 'Linker Arm' }, { v: 'bein-rechts', l: 'Rechtes Bein' }, { v: 'bein-links', l: 'Linkes Bein' }] },
-        { label: 'In vorgefundener Stellung polstern', token: 'polstern', needsMaterial: true, mat: ['Polstermaterial / Decken'], time: 5, therapy: true }
+        { label: 'In vorgefundener Stellung polstern', token: 'polstern', needsMaterial: true, mat: ['Polstermaterial / Decken'], time: 5, therapy: true },
+        { label: 'Vaginal untersuchen (tasten)', token: 'vaginal_unters', time: 3, onlyFor: 'gyn' }
     ],
     TRAUMA: [
         { label: 'NEXUS-Kriterien prüfen', token: 'NEXUS', time: 3 },
@@ -117,6 +128,21 @@ const ACTIONS = {
         { label: 'Helmabnahme (zu zweit)', token: 'helm', time: 6, therapy: true },
         { label: 'Beckenschlinge anlegen', token: 'beckenschlinge', needsMaterial: true, mat: ['Beckenschlinge'], time: 10, therapy: true },
         { label: 'Vakuummatratze', token: 'vakuum', needsMaterial: true, mat: ['Vakuummatratze', 'Absaugpumpe', 'Schaufeltrage'], time: 20, therapy: true }
+    ],
+    // Geburt (eigener Tab, nur im Thema 'gyn' sichtbar). Ablauf und Texte: rs-geburt.js
+    GEBURT: [
+        { label: 'Nachsehen: Ist der kindliche Kopf sichtbar?', token: 'kopf_sichtbar', time: 2, onlyFor: 'gyn' },
+        { label: 'Geburt vorbereiten (warme Tücher, 2 sterile Nabelklemmen, sterile Schere)', token: 'geburt_vorbereiten', needsMaterial: true, mat: ['Warme, trockene Tücher', '2 sterile Nabelklemmen', 'Sterile Schere', 'Einmalunterlagen'], time: 6, therapy: true, onlyFor: 'gyn' },
+        { label: 'Beim Mitpressen anleiten (Kopf auf die Brust, Kniekehlen greifen)', token: 'mitpressen', time: 4, therapy: true, onlyFor: 'gyn' },
+        { label: 'Kopf führen: Drehung abwarten, Schultern entwickeln', token: 'kopf_fuehren', time: 5, therapy: true, onlyFor: 'gyn' },
+        { label: 'Am Kopf des Kindes ziehen (Geburt beschleunigen)', token: 'kind_ziehen', time: 2, onlyFor: 'gyn' },
+        { label: 'Neugeborenes abtrocknen, warm einwickeln (Kopf bedecken)', token: 'nb_waerme', needsMaterial: true, mat: ['Warme, trockene Tücher', 'Mütze / Tuch für den Kopf'], time: 5, therapy: true, onlyFor: 'gyn' },
+        { label: 'Neugeborenes absaugen', token: 'nb_absaugen', time: 3, onlyFor: 'gyn' },
+        { label: 'APGAR erheben', token: 'apgar', time: 3, onlyFor: 'gyn' },
+        { label: 'Abnabeln (2 sterile Klemmen, dazwischen durchtrennen)', token: 'abnabeln', needsMaterial: true, mat: ['2 sterile Nabelklemmen', 'Sterile Schere'], time: 5, therapy: true, onlyFor: 'gyn',
+          targets: [{ v: 'nah', l: '2–3 cm vom Nabel, Klemmen direkt nebeneinander' }, { v: 'richtig', l: '15–20 cm vom Nabel, Klemmen ca. 5 cm auseinander' }, { v: 'eine', l: 'Direkt am Nabel, nur eine Klemme' }] },
+        { label: 'Blutung nach der Geburt kontrollieren', token: 'blutung_pp', time: 3, onlyFor: 'gyn' },
+        { label: 'Plazenta mitnehmen (Nachgeburt nicht abwarten)', token: 'plazenta', time: 3, therapy: true, onlyFor: 'gyn' }
     ],
     HANDOVER: [{ label: 'Übergabe nach SINNHAFT', token: 'handover_start' }]
 };
@@ -138,7 +164,7 @@ function actionLabel(token) {
     return token;
 }
 
-const CATEGORY_NAMES = { intern: 'Internistisch', neuro: 'Neurologisch', trauma: 'Trauma', paed: 'Pädiatrie' };
+const CATEGORY_NAMES = { intern: 'Internistisch', neuro: 'Neurologisch', trauma: 'Trauma', paed: 'Pädiatrie', gyn: 'Geburt & Gyn' };
 
 // Einsatzort-Hintergründe (WebP, siehe assets/).
 const SCENE_BACKGROUNDS = {

@@ -1,5 +1,5 @@
 // ==========================================================================================
-// medicIQ – Einsatz-Simulator Rettungssanitäter: Fallkatalog (85 Fälle)
+// medicIQ – Einsatz-Simulator Rettungssanitäter: Fallkatalog (89 Fälle)
 // ==========================================================================================
 // Übertragen aus dem bisherigen RS-Fallbeispielsimulator (netlify/functions/case-new.js) in das
 // Datenformat der Einsatz-Engine. Jeder Fall kann hier direkt bearbeitet werden.
@@ -18,13 +18,18 @@
 //   contraActions             Maßnahmen, die in diesem Fall ein Fehler sind (Warnung + Abzug)
 //   findings                  Befundtexte je Maßnahme (Schlüssel = Token der Maßnahme)
 //   lernziel                  Musterlösung, wird in der Auswertung angezeigt
+//   figur                     optional: Patientenbild (siehe js/rs-figuren.js), sonst aus Geschlecht/Alter
+//   naDelayMs                 optional: Anfahrtszeit des Notarztes in ms (Standard 150000)
+//   gyn                       nur Thema „Geburt & Gyn“: Schwangerschaftswoche, Geburt, Krampf, Lagerung
+//                             (siehe js/rs-geburt.js)
 // ==========================================================================================
 
 const RS_DIAGNOSES = {
     intern: ["ACS / Herzinfarkt (STEMI/NSTEMI)", "Akutes Abdomen / Ileus", "Allergische Reaktion / Anaphylaxie", "Aortendissektion / Aortenaneurysma", "COPD Exazerbation", "Exsikkose / Synkope", "Gastroenteritis / Norovirus", "Gastrointestinale Blutung (GI-Blutung)", "Herzrhythmusstörung / Vorhofflimmern", "Hitzschlag / Hitzeschaden", "Hyperglykämie / Ketoazidose", "Hypertoner Notfall / Hypertensive Krise", "Hypoglykämie", "Intoxikation (Alkohol / C2)", "Intoxikation (Medikamente / Suizidversuch)", "Lungenembolie (LAE)", "Lungenödem / Herzinsuffizienz", "Myokarditis / Perikarditis", "Nierenkolik / Urolithiasis", "Pneumonie / Sepsis"],
     neuro: ["Akinetische Krise (Parkinson)", "Akute Psychose / Wahn", "Bandscheibenvorfall / Cauda-Equina", "Commotio Cerebri / SHT (Leicht)", "Epiduralhämatom / SHT (Schwer)", "Generalisierter Krampfanfall (Grand Mal)", "Hirnblutung (ICB / SAB)", "Hirntumor / Erstmanifestation Krampf", "Hypoglykämie (neurologisch)", "Intoxikation (Alkoholentzug / Delir)", "Intoxikation (CO / Kohlenmonoxid)", "Intoxikation (Opiate / Drogen)", "Meningitis / Enzephalitis", "Migräne / Status Migraenosus", "Multiple Sklerose (Schub)", "Psychogener Krampfanfall (PNES)", "Schlaganfall (Apoplex)", "Sepsis (Urosepsis / Enzephalopathie)", "Subduralhämatom (chronisch)", "TIA (Transitorische Ischämische Attacke)", "Transiente Globale Amnesie (TGA)"],
     trauma: ["Amputationsverletzung", "Augenverletzung / Perforation", "Beckenfraktur", "Commotio Cerebri / SHT", "Eviszeration (Offenes Bauchtrauma)", "Explosionstrauma / Handverletzung", "Femurschaftfraktur", "Hundebiss / Tierbiss", "Instabiler Thorax / Rippenserienfraktur", "Knalltrauma / Tinnitus", "Offene Fraktur (Unterschenkel)", "Offener Pneumothorax (Saugende Wunde)", "Patellaluxation", "Perthes-Syndrom (Traumatische Asphyxie)", "Pfählungsverletzung", "Polytrauma (Sturz aus Höhe)", "Querschnittslähmung / Wirbelsäulentrauma", "Radiusfraktur (Unterarm)", "Schädelbasisbruch", "Schenkelhalsfraktur", "Skalpierungsverletzung", "Spannungspneumothorax", "Stromunfall", "Stumpfes Bauchtrauma (Milz/Leber)", "Suizidversuch (Strangulation)", "Verbrennung (Thermisch)", "Verätzung (Chemisch)"],
-    paed: ["Alkoholintoxikation (Jugendlich)", "Anaphylaxie (Kind)", "Appendizitis / Akutes Abdomen", "Exsikkose / Gastroenteritis", "Fieberkrampf", "Fremdkörperaspiration (Bolus)", "Grünholzfraktur", "Hodentorsion", "Invagination", "Ketoazidose (Erstmanifestation Typ 1)", "Kindeswohlgefährdung / Misshandlung", "Meningokokkensepsis", "Pseudokrupp", "Reanimation (SIDS)", "SHT (Fahrradsturz)", "SHT (Wickeltischsturz)", "Sekundäres Ertrinken / Beinahe-Ertrinken", "Status Asthmaticus (Kind)", "Verbrühung", "Vergiftung / Ingestion (Reiniger)"]
+    paed: ["Alkoholintoxikation (Jugendlich)", "Anaphylaxie (Kind)", "Appendizitis / Akutes Abdomen", "Exsikkose / Gastroenteritis", "Fieberkrampf", "Fremdkörperaspiration (Bolus)", "Grünholzfraktur", "Hodentorsion", "Invagination", "Ketoazidose (Erstmanifestation Typ 1)", "Kindeswohlgefährdung / Misshandlung", "Meningokokkensepsis", "Pseudokrupp", "Reanimation (SIDS)", "SHT (Fahrradsturz)", "SHT (Wickeltischsturz)", "Sekundäres Ertrinken / Beinahe-Ertrinken", "Status Asthmaticus (Kind)", "Verbrühung", "Vergiftung / Ingestion (Reiniger)"],
+    gyn: ["Blutung in der Spätschwangerschaft (Plazentalösung / Placenta praevia)", "Blutung nach der Geburt (Uterusatonie)", "Eileiterschwangerschaft (Tubenruptur)", "Eklampsie / Präeklampsie", "Fehlgeburt (Abort)", "Nabelschnurvorfall", "Notgeburt (Geburt vor Ort)", "Schulterdystokie / Beckenendlage", "Stieldrehung / Adnexitis", "Trauma in der Schwangerschaft", "Vena-cava-Kompressionssyndrom", "Vorzeitige Wehen / vorzeitiger Blasensprung"]
 };
 
 const RS_DEPARTMENTS = ["Kardiologie (mit HKL)", "Neurologie (Stroke Unit)", "Neurochirurgie", "Unfallchirurgie (Schockraum)", "Unfallchirurgie / Notaufnahme", "Allgemeinchirurgie", "Herz-/Gefäßchirurgie", "Innere Medizin / Notaufnahme", "Intensivmedizin", "Pädiatrie (Kinderklinik)", "Psychiatrie", "Verbrennungszentrum", "Urologie", "Augenklinik", "Gynäkologie / Geburtshilfe"];
@@ -3493,7 +3498,7 @@ const RS_SCENARIOS = {
                 OPQRST: "Keine verwertbaren Angaben (kein Schmerzgeschehen).",
                 ekg: "Nulllinie (Asystolie)."
             },
-            lernziel: "Reanimation übernehmen (30:2 oder 15:2 je nach Protokoll/Helfer), NA nachfordern, Wärmeerhalt, Airway Management (Wendl?), Zugang i.o. (NA)."
+            lernziel: "Reanimation übernehmen (5 initiale Beatmungen, dann 15:2), NA nachfordern, Wärmeerhalt, Airway Management (Wendl?), Zugang i.o. (NA)."
         },
         {
             id: "rs_dm_typ1_kind",
@@ -3564,6 +3569,9 @@ const RS_SCENARIOS = {
                 { tokens: ["waerme"], text: "Wärmeerhalt (Hypothermiegefahr beim Kleinkind!)", letter: "E", weight: 30, critical: true },
                 { tokens: ["entkleiden_oben"], text: "Nasse Kleidung entfernt", letter: "E", weight: 15, critical: false }
             ],
+            contraActions: [
+                { token: "kuehlung", text: "Kühlung bei Verbrühung (Kind, ca. 15–20 % KOF) – der Rettungsdienst kühlt nicht aktiv (Unterkühlungsgefahr), eine begonnene Kühlung wird beendet.", weight: 15 }
+            ],
             mouthState: "clear",
             pupils: "normal",
             flags: { trauma: true, burn: true },
@@ -3580,7 +3588,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Sofort<br><strong>Q</strong> – Qualität: Brennend<br><strong>R</strong> – Region/Ausstrahlung: Thorax/Arm<br><strong>S</strong> – Stärke: 10/10<br><strong>T</strong> – Zeitverlauf: Akut",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Kühlung (max. 10 min, lauwarm! Hypothermiegefahr!), Kleidung entfernen (wenn nicht eingebrannt), Steril abdecken, Wärmeerhalt Restkörper, NA (Analgesie!)."
+            lernziel: "Keine Kühlung: Der Rettungsdienst kühlt Verbrühungen nicht aktiv – die begonnene Kühlung mit eiskaltem Wasser sofort beenden (Unterkühlungsgefahr, beim Kleinkind mit ca. 15–20 % KOF besonders groß). Kleidung entfernen (wenn nicht eingebrannt), steril und trocken abdecken, Wärmeerhalt, NA (Analgesie!)."
         },
         {
             id: "rs_gruenholz_01",
@@ -3892,6 +3900,237 @@ const RS_SCENARIOS = {
                 Thorax_insp: "Massive Einziehungen, Einsatz der Atemhilfsmuskulatur."
             },
             lernziel: "Sofort O2, Verneblung (Salbutamol/Atrovent) via Maske, Zugang (NA), Kortison i.v., Oberkörper hoch, Beruhigung (Angst frisst O2!)."
+        }
+    ],
+    // ======================================================================================
+    // GEBURT & GYN – Patientinnen in der Schwangerschaft (Ablauf und Texte: js/rs-geburt.js)
+    // Quellen: RS-Lektion 27 (27.2.1, 27.4–27.7), BPR Geburtsbegleitung (S. 127) und
+    // Erstversorgung Neugeborener (S. 89). Medikamente gibt ausschließlich der Notarzt.
+    // ======================================================================================
+    gyn: [
+        // Quellen: RS-Lektion 27.6/27.7; BPR Geburtsbegleitung S. 127, Erstversorgung Neugeborener S. 89
+        {
+            id: "rs_gyn_01",
+            env: "home",
+            sceneCategory: "schlafzimmer",
+            patientSound: "moaning",
+            sex: "w",
+            age: 26,
+            ageUnit: "J",
+            weight: 78,
+            figur: "schwangere",
+            gyn: { ssw: 40, geburt: true },
+            dispatch: "Einsatzstichwort: Geburt / Wehen. Weiblich, 26J, 40. SSW, ca. 78 kg. Einsatzort: Wohnung, 2. OG. Hinweis der Leitstelle: Das nächste freie NEF ist ca. 10 Minuten entfernt.",
+            story: "Eine 26-jährige Frau kniet im Schlafzimmer vor dem Bett, ihr Partner ist sehr aufgeregt. Es ist ihr drittes Kind. Die Fruchtblase ist vor 20 Minuten geplatzt, die Wehen kommen alle 1–2 Minuten und sie presst schon mit.",
+            intro: "Es kommt! Ich muss pressen – ins Krankenhaus schaffe ich es nicht mehr!",
+            fourS: { scene: "Geburt in vollem Gang, starke Wehen in kurzen Abständen, Pressdrang.", safety: "Keine Gefahr. Enges Schlafzimmer, Partner aufgeregt.", situation: "1 Patientin – in Kürze 2 Patienten (Mutter und Neugeborenes).", support: "Notarzt und Hebamme nachfordern." },
+            sampler: { S: "Starke Wehen alle 1–2 Minuten, Pressdrang", A: "Keine bekannt", M: "Eisentabletten", P: "Zwei unkomplizierte Geburten, Schwangerschaft bisher unauffällig", L: "Frühstück vor 3 Stunden", E: "Blasensprung vor 20 Minuten (Fruchtwasser klar), seitdem Presswehen", R: "Die ersten beiden Geburten gingen sehr schnell" },
+            vitals: { hr: 104, spo2: 98, af: 24, rr: "128/80", bz: 102, temp: 37.1, gcs: 15, rhythm: "SR", stemi: false },
+            diagnosis: "Notgeburt (Geburt vor Ort)",
+            department: "Gynäkologie / Geburtshilfe",
+            naRequired: true,
+            naDelayMs: 600000,
+            naEffects: [],
+            naText: "Der Notarzt übernimmt die Versorgung von Mutter und Neugeborenem und begleitet den Transport in die Geburtsklinik.",
+            baseDecline: {},
+            requiredActions: [
+                { tokens: ["kopf_sichtbar"], text: "Nachgesehen, ob der kindliche Kopf sichtbar ist (dann Geburt vor Ort statt Transport)", letter: "E", weight: 20, critical: true },
+                { tokens: ["geburt_vorbereiten"], text: "Geburt vorbereitet (warme Tücher, 2 sterile Nabelklemmen, sterile Schere)", letter: "E", weight: 30, critical: true },
+                { tokens: ["call_hebamme"], text: "Hebamme bzw. Geburtshelfer nachgefordert", letter: "SZENE", weight: 10, critical: false },
+                { tokens: ["nb_waerme"], text: "Neugeborenes abgetrocknet und warm eingewickelt (Kopf bedeckt)", letter: "E", weight: 30, critical: true },
+                { tokens: ["apgar"], text: "APGAR 1 Minute nach der Geburt erhoben", letter: "C", weight: 15, critical: false },
+                { tokens: ["abnabeln"], text: "Abgenabelt (nach ca. 1 min, 15–20 cm vom Nabel, Klemmen ca. 5 cm auseinander)", letter: "C", weight: 20, critical: false },
+                { tokens: ["blutung_pp"], text: "Blutung nach der Geburt kontrolliert (bis ca. 500 ml normal)", letter: "C", weight: 15, critical: false },
+                { tokens: ["plazenta"], text: "Nachgeburt nicht abgewartet, Plazenta kommt mit in die Klinik", letter: "E", weight: 10, critical: false }
+            ],
+            contraActions: [
+                { token: "kind_ziehen", text: "Am Kopf des Kindes gezogen – Gefahr schwerer Verletzungen der Halswirbelsäule des Neugeborenen.", weight: 40 },
+                { token: "vaginal_unters", text: "Vaginale Untersuchung durch den Rettungsdienst – nur von außen nachsehen, ob der Kopf sichtbar ist.", weight: 20 },
+                { token: "tamponade", text: "Tamponade – bei vaginaler Blutung nur eine sterile Vorlage locker vorlegen.", weight: 20 }
+            ],
+            mouthState: "clear",
+            pupils: "normal",
+            flags: {},
+            findings: {
+                "X-Check": "Keine kritische Blutung. Fruchtwasser klar, leichte Blutung aus der Scheide (unter der Geburt normal).",
+                Mund: "Frei.",
+                Lunge: "Vesikuläratmen beidseits.",
+                hautstatus: "Rosig, warm, verschwitzt.",
+                abdomen: "Hochschwangerer Bauch, in der Wehe bretthart, in der Wehenpause weich.",
+                Neuro: "Isokor, prompt lichtreagibel.",
+                BEFAST: "Unauffällig.",
+                bodycheck: "Keine Verletzungen. In der Wehe ist der kindliche Kopf in der Scheidenöffnung sichtbar.",
+                NRS: "Schmerzskala: in der Wehe 9/10, in der Wehenpause 2/10.",
+                OPQRST: "<br><strong>O</strong> – Onset (Beginn): Wehen seit ca. 2 Stunden, Blasensprung vor 20 min<br><strong>Q</strong> – Qualität: Wehenschmerz mit Pressdrang<br><strong>S</strong> – Stärke: 9/10 in der Wehe<br><strong>T</strong> – Zeitverlauf: Wehen alle 1–2 Minuten",
+                ekg: "Sinustachykardie.",
+                mutterpass: "Mutterpass: 3. Schwangerschaft, 40+2 SSW, Kind in Schädellage, keine Risiken eingetragen. Kindsbewegungen bis zuletzt normal."
+            },
+            lernziel: "Kopf sichtbar = Geburt vor Ort (möglichst in der Wohnung, nicht im RTW). Notarzt und Hebamme nachfordern, Raum warm, warme trockene Tücher, 2 sterile Nabelklemmen und eine sterile Schere bereitlegen. Beim Mitpressen anleiten (Kopf auf die Brust, Kniekehlen greifen), nach dem Kopf die Drehung abwarten und nur führen – niemals am Kopf ziehen. Neugeborenes sofort abtrocknen, warm einwickeln, Kopf bedecken und der Mutter auf den Bauch legen; kein routinemäßiges Absaugen. APGAR nach 1, 5 und 10 Minuten. Vitale Kinder nach etwa 1 Minute abnabeln: 15–20 cm vom Nabel, 2 Klemmen ca. 5 cm auseinander, dazwischen durchtrennen. Blutverlust bis ca. 500 ml ist normal (ab ca. 300 ml mit Puls > 100 oder RR syst. < 100 verstärkt). Nachgeburt nicht abwarten, die Plazenta kommt mit in die Klinik."
+        },
+        // Quelle: RS-Lektion 27.4.2 (Präeklampsie/Eklampsie)
+        {
+            id: "rs_gyn_02",
+            env: "home",
+            sceneCategory: "wohnzimmer",
+            patientSound: "",
+            sex: "w",
+            age: 24,
+            ageUnit: "J",
+            weight: 70,
+            figur: "schwangere",
+            gyn: { ssw: 35, krampfSek: 40 },
+            dispatch: "Einsatzstichwort: Krampfanfall. Weiblich, 24J, schwanger (35. SSW), ca. 70 kg. Einsatzort: Wohnung.",
+            story: "Der Ehemann öffnet aufgeregt: Seine Frau habe seit dem Morgen starke Kopfschmerzen und Augenflimmern gehabt. Vor zwei Minuten sei sie auf dem Sofa plötzlich steif geworden und habe angefangen zu zucken. Sie krampft noch, direkt neben ihr steht ein Couchtisch mit Glasplatte.",
+            intro: "*krampft* ... *rhythmische Zuckungen an Armen und Beinen, reagiert nicht*",
+            fourS: { scene: "Schwangere krampft auf dem Sofa, Couchtisch mit Glasplatte direkt daneben.", safety: "Keine Eigengefährdung. Glastisch wegschieben (Verletzungsgefahr).", situation: "1 Patientin (Schwangere – das ungeborene Kind ist mitbetroffen).", support: "Notarzt sofort (Krampfanfall in der Schwangerschaft)." },
+            sampler: { S: "Seit dem Morgen Kopfschmerzen und Augenflimmern, jetzt Krampfanfall", A: "Keine bekannt", M: "Eisentabletten", P: "Erste Schwangerschaft, keine Epilepsie; beim letzten Vorsorgetermin erhöhter Blutdruck und Eiweiß im Urin", L: "Mittagessen vor 2 Stunden", E: "Krampfanfall aus der Ruhe heraus auf dem Sofa", R: "Hoher Blutdruck in der Schwangerschaft, Wassereinlagerungen an Beinen und im Gesicht" },
+            vitals: { hr: 128, spo2: 89, af: 8, rr: "172/108", bz: 96, temp: 37.0, gcs: 3, rhythm: "SR", stemi: false },
+            diagnosis: "Eklampsie / Präeklampsie",
+            department: "Gynäkologie / Geburtshilfe",
+            naRequired: true,
+            naEffects: ["rrsenkung"],
+            naText: "Der Notarzt übernimmt die ärztliche Therapie (Anfallsprophylaxe und vorsichtige Blutdrucksenkung) und begleitet den Transport in eine Geburtsklinik.",
+            baseDecline: { gcs: 0.02 },
+            requiredActions: [
+                { tokens: ["schutz_krampf"], text: "Während des Anfalls vor Verletzungen geschützt (nicht festgehalten)", letter: "D", weight: 20, critical: false },
+                { tokens: ["ssl", "linksseitenlage"], text: "Nach dem Anfall stabile Seitenlage links (Atemweg sichern, Hohlvene entlasten)", letter: "A", weight: 30, critical: true },
+                { tokens: ["o2_modal"], text: "Sauerstoffgabe", letter: "B", weight: 20, critical: false },
+                { tokens: ["ekg_monitor"], text: "Monitoring (EKG, SpO₂, engmaschig RR)", letter: "C", weight: 10, critical: false },
+                { tokens: ["reizabschirmung"], text: "Reizabschirmung (Licht, Lärm und Hektik vermeiden)", letter: "D", weight: 20, critical: false }
+            ],
+            contraActions: [
+                { token: "flach", text: "Flache Rückenlage in der Spätschwangerschaft – die Gebärmutter drückt auf die untere Hohlvene.", weight: 15 },
+                { token: "schocklage", text: "Schocklage bei einer Schwangeren mit sehr hohem Blutdruck – die Rückenlage drückt zudem die Hohlvene ab.", weight: 15 },
+                { token: "vaginal_unters", text: "Vaginale Untersuchung durch den Rettungsdienst.", weight: 20 },
+                { token: "tamponade", text: "Tamponade – bei vaginaler Blutung nur eine sterile Vorlage locker vorlegen.", weight: 20 }
+            ],
+            mouthState: "clear",
+            pupils: "normal",
+            flags: {},
+            findings: {
+                "X-Check": "Keine kritische Blutung, keine vaginale Blutung.",
+                Mund: "Seitlicher Zungenbiss, Speichel; Atemwege sonst frei – nach dem Anfall schnarchende Atmung.",
+                Lunge: "Vesikuläratmen beidseits.",
+                hautstatus: "Warm, gerötet. Gesicht und Hände geschwollen, Beine deutlich geschwollen (Ödeme).",
+                abdomen: "Hochschwangerer Bauch, weich, keine Wehen tastbar.",
+                Neuro: "Isokor, mittelweit, träge.",
+                BEFAST: "Nicht prüfbar (Bewusstseinsstörung nach dem Anfall).",
+                bodycheck: "Zungenbiss, Prellmarke am rechten Unterarm, ausgeprägte Ödeme an Beinen und Gesicht. Keine vaginale Blutung.",
+                NRS: "Nicht erhebbar.",
+                OPQRST: "<br><strong>O</strong> – Onset (Beginn): Kopfschmerzen seit dem Morgen (Angabe des Ehemanns)<br><strong>Q</strong> – Qualität: dumpf, ganzer Kopf, dazu Augenflimmern<br><strong>T</strong> – Zeitverlauf: zunehmend, dann Krampfanfall",
+                ekg: "Sinustachykardie.",
+                mutterpass: "Mutterpass: 1. Schwangerschaft, 35+1 SSW. Beim letzten Termin vor 5 Tagen: RR 150/95 mmHg, Eiweiß im Urin, Kontrolle geplant. Kindsbewegungen laut Ehemann heute normal."
+            },
+            lernziel: "Krampfanfall in der Schwangerschaft (ab der 20. SSW) mit hohem Blutdruck, Kopfschmerzen und Augenflimmern = Eklampsie (Krampfanfall auf dem Boden einer Präeklampsie). Während des Anfalls vor Verletzungen schützen, nicht festhalten. Danach Atemwege sichern: stabile Seitenlage links – das entlastet zugleich die untere Hohlvene. Sauerstoff, Monitoring (EKG, SpO₂, engmaschig RR), BZ messen, Reizabschirmung (Licht, Lärm, Hektik) gegen weitere Anfälle. Sofort Notarzt – Zugang und Medikamente gegen Krampf und Blutdruck sind ärztliche Maßnahmen. Transport in eine Geburtsklinik."
+        },
+        // Quellen: RS-Lektion 27.2.1 und 27.4/27.4.1 (Plazentalösung, Placenta praevia)
+        {
+            id: "rs_gyn_03",
+            env: "home",
+            sceneCategory: "bad",
+            patientSound: "moaning",
+            sex: "w",
+            age: 35,
+            ageUnit: "J",
+            weight: 72,
+            figur: "schwangere",
+            gyn: { ssw: 31, rueckenlage: { rr: 106, dia: 66, hr: 108, schritt: 0.2, abfall: 0.05 } },
+            dispatch: "Einsatzstichwort: Vaginale Blutung in der Schwangerschaft. Weiblich, 35J, 31. SSW, ca. 72 kg. Einsatzort: Wohnung.",
+            story: "Die Patientin sitzt blass auf dem Badezimmerboden, auf den Fliesen ist viel Blut. Plötzlich habe es stark aus der Scheide geblutet, dazu kamen heftige Bauchschmerzen. Ihr Bauch ist hart.",
+            intro: "Mein Baby! Es blutet so stark – und der Bauch tut so weh, er ist ganz hart!",
+            fourS: { scene: "Viel Blut im Bad, Patientin blass und ängstlich.", safety: "Keine Gefahr. Rutschgefahr durch Blut auf den Fliesen, Handschuhe.", situation: "1 Patientin (Schwangere – das ungeborene Kind ist mitbetroffen).", support: "Notarzt sofort (Blutung in der Spätschwangerschaft mit Schockzeichen)." },
+            sampler: { S: "Starke Blutung aus der Scheide, harter, schmerzhafter Bauch", A: "Penicillin", M: "Eisentabletten", P: "2. Schwangerschaft, Kaiserschnitt vor 4 Jahren", L: "Vor 1 Stunde gegessen", E: "Plötzlich beim Aufstehen vom Sofa", R: "Raucherin, Zustand nach Kaiserschnitt" },
+            vitals: { hr: 118, spo2: 96, af: 22, rr: "100/62", bz: 98, temp: 36.6, gcs: 15, rhythm: "SR", stemi: false },
+            diagnosis: "Blutung in der Spätschwangerschaft (Plazentalösung / Placenta praevia)",
+            department: "Gynäkologie / Geburtshilfe",
+            naRequired: true,
+            naEffects: ["volumen"],
+            naText: "Der Notarzt übernimmt: Volumentherapie und Voranmeldung in einer Geburtsklinik mit Möglichkeit zum Notkaiserschnitt, Transportbegleitung.",
+            baseDecline: { rr: -0.06, hr: 0.05, spo2: -0.01 },
+            requiredActions: [
+                { tokens: ["linksseitenlage", "uterus_links", "ssl"], text: "Linksseitenlage bzw. Kippung nach links (keine flache Rückenlage)", letter: "C", weight: 25, critical: true },
+                { tokens: ["sterile_vorlage"], text: "Sterile Vorlage locker vorgelegt (Fritsch-Lagerung) – keine Tamponade", letter: "X", weight: 20, critical: false },
+                { tokens: ["o2_modal"], text: "Sauerstoffgabe (bestmögliche Versorgung des Kindes)", letter: "B", weight: 15, critical: false },
+                { tokens: ["mutterpass"], text: "Nach Kindsbewegungen und Mutterpass gefragt", letter: "E", weight: 10, critical: false },
+                { tokens: ["waerme"], text: "Wärmeerhalt", letter: "E", weight: 10, critical: false }
+            ],
+            contraActions: [
+                { token: "tamponade", text: "Tamponade bei vaginaler Blutung – nur eine sterile Vorlage locker vorlegen.", weight: 40 },
+                { token: "vaginal_unters", text: "Vaginale Untersuchung – kann eine schwere Blutung auslösen.", weight: 40 },
+                { token: "flach", text: "Flache Rückenlage – die Gebärmutter drückt auf die untere Hohlvene, der Kreislauf bricht weiter ein.", weight: 20 },
+                { token: "schocklage", text: "Schocklage in Rückenlage – ohne Kippung nach links wird die Hohlvene abgedrückt.", weight: 15 }
+            ],
+            mouthState: "clear",
+            pupils: "normal",
+            flags: {},
+            findings: {
+                "X-Check": "Starke Blutung aus der Scheide (hellrot), Kleidung und Fliesen blutig – keine äußere Blutung, die sich abdrücken oder abbinden lässt.",
+                Mund: "Frei.",
+                Lunge: "Vesikuläratmen beidseits.",
+                hautstatus: "Blass, kaltschweißig, Rekapillarisierung verlängert.",
+                abdomen: "Gebärmutter bretthart und stark druckschmerzhaft, keine Wehenpausen tastbar.",
+                Neuro: "Isokor, prompt lichtreagibel.",
+                BEFAST: "Unauffällig.",
+                bodycheck: "Keine Verletzungen. Anhaltende Blutung aus der Scheide.",
+                NRS: "Schmerzskala: 8/10 (Bauch).",
+                OPQRST: "<br><strong>O</strong> – Onset (Beginn): plötzlich vor 15 min<br><strong>Q</strong> – Qualität: heftiger Dauerschmerz<br><strong>R</strong> – Ausstrahlung: in den Rücken<br><strong>S</strong> – Stärke: 8/10<br><strong>T</strong> – Zeitverlauf: gleichbleibend stark",
+                ekg: "Sinustachykardie.",
+                mutterpass: "Mutterpass: 2. Schwangerschaft, 31+3 SSW, Zustand nach Kaiserschnitt. Seit der Blutung spürt sie das Kind kaum noch.",
+                kopf_sichtbar: "Kein kindlicher Kopf sichtbar – frisches Blut läuft aus der Scheide."
+            },
+            lernziel: "Blutung im letzten Schwangerschaftsdrittel: immer an eine vorzeitige Plazentalösung (heftiger Schmerz, harte, druckschmerzhafte Gebärmutter, nachlassende Kindsbewegungen) oder eine Placenta praevia denken. Keine vaginale Untersuchung, keine Tamponade – sterile Vorlage locker vorlegen (Fritsch-Lagerung). Linksseitenlage bzw. Rückenlage mit Kippung nach links und leicht erhöhten Beinen, keine flache Rückenlage. Sauerstoff, Monitoring (RR, HF, SpO₂), Wärmeerhalt, nach Kindsbewegungen und Mutterpass fragen. Notarzt, Voranmeldung und schneller Transport in eine Geburtsklinik mit Möglichkeit zum Notkaiserschnitt."
+        },
+        // Quelle: RS-Lektion 27.4.3 (Vena-cava-Kompressionssyndrom)
+        {
+            id: "rs_gyn_04",
+            env: "public",
+            sceneCategory: "wartezimmer",
+            patientSound: "",
+            sex: "w",
+            age: 28,
+            ageUnit: "J",
+            weight: 74,
+            figur: "schwangere",
+            gyn: { ssw: 37, sofortLinks: true, rueckenlage: { rr: 116, dia: 72, hr: 88, schritt: 1.0, abfall: 0.1 } },
+            dispatch: "Einsatzstichwort: Kreislaufprobleme. Weiblich, 28J, schwanger (37. SSW), ca. 74 kg. Einsatzort: Frauenarztpraxis.",
+            story: "In der Frauenarztpraxis liegt die Patientin für eine Untersuchung flach auf dem Rücken auf der Liege. Nach einigen Minuten wurde ihr schwindelig und übel, sie ist blass und schwitzt. Die Ärztin ist im Nachbarraum gebunden, die Arzthelferin hat den Rettungsdienst gerufen.",
+            intro: "Mir ist so schwindelig ... mir wird schwarz vor Augen ... und ich bekomme schlecht Luft.",
+            fourS: { scene: "Schwangere liegt flach auf dem Rücken auf der Untersuchungsliege, blass und schweißig.", safety: "Keine Gefahr.", situation: "1 Patientin (Schwangere).", support: "Zunächst keine Nachforderung nötig – die Lagerung entscheidet. Notarzt, falls sie sich nach dem Umlagern nicht bessert." },
+            sampler: { S: "Schwindel, Übelkeit, Schwarzwerden vor Augen, leichte Luftnot", A: "Keine bekannt", M: "Eisentabletten", P: "1. Schwangerschaft, bisher unauffällig", L: "Frühstück vor 2 Stunden, ausreichend getrunken", E: "Nach ca. 10 Minuten in flacher Rückenlage auf der Untersuchungsliege", R: "Großer Bauch (37. SSW)" },
+            vitals: { hr: 112, spo2: 95, af: 22, rr: "88/52", bz: 92, temp: 36.8, gcs: 15, rhythm: "SR", stemi: false },
+            diagnosis: "Vena-cava-Kompressionssyndrom",
+            department: "Gynäkologie / Geburtshilfe",
+            naRequired: false,
+            naEffects: [],
+            naText: "Der Notarzt übernimmt die weitere Versorgung.",
+            baseDecline: {},
+            requiredActions: [
+                { tokens: ["linksseitenlage", "uterus_links", "ssl"], text: "Sofort Linksseitenlage (untere Hohlvene entlasten)", letter: "C", weight: 40, critical: true }
+            ],
+            contraActions: [
+                { token: "flach", text: "Flache Rückenlage – genau das löst das Vena-cava-Kompressionssyndrom aus.", weight: 25 },
+                { token: "schocklage", text: "Schocklage in Rückenlage – die Gebärmutter drückt weiter auf die Hohlvene.", weight: 20 },
+                { token: "vaginal_unters", text: "Vaginale Untersuchung durch den Rettungsdienst.", weight: 20 },
+                { token: "tamponade", text: "Tamponade – bei vaginaler Blutung nur eine sterile Vorlage locker vorlegen.", weight: 20 }
+            ],
+            mouthState: "clear",
+            pupils: "normal",
+            flags: {},
+            findings: {
+                "X-Check": "Keine Blutung.",
+                Mund: "Frei.",
+                Lunge: "Vesikuläratmen beidseits.",
+                hautstatus: "Blass, kaltschweißig.",
+                abdomen: "Hochschwangerer Bauch, weich, keine Wehen.",
+                Neuro: "Isokor, prompt lichtreagibel.",
+                BEFAST: "Unauffällig.",
+                bodycheck: "Keine Verletzungen, keine vaginale Blutung.",
+                NRS: "Schmerzskala: 0/10 – keine Schmerzen.",
+                OPQRST: "<br><strong>O</strong> – Onset (Beginn): nach ca. 10 min in Rückenlage<br><strong>P</strong> – Provokation: flach auf dem Rücken liegen<br><strong>T</strong> – Zeitverlauf: zunehmend, solange sie auf dem Rücken liegt",
+                ekg: "Sinustachykardie.",
+                mutterpass: "Mutterpass: 1. Schwangerschaft, 37+0 SSW, bisher unauffällig. Kindsbewegungen normal."
+            },
+            lernziel: "Blässe, Kaltschweißigkeit, Luftnot und Blutdruckabfall bei einer Schwangeren in Rückenlage = Vena-cava-Kompressionssyndrom: Die Gebärmutter drückt die untere Hohlvene gegen die Wirbelsäule. Sofort in Linksseitenlage umlagern (bzw. um 10–15° nach links kippen), notfalls die Gebärmutter von Hand nach links schieben. Danach die Vitalwerte erneut kontrollieren (RR, HF, SpO₂), O₂ nach SpO₂. Gilt für alle Schwangeren ab etwa der 20. SSW – auch auf Trage, Tragestuhl und Vakuummatratze nie flach auf den Rücken."
         }
     ]
 };

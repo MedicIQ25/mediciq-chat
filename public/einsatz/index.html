@@ -16,6 +16,7 @@
                 <option value="neuro">Neurologisch</option>
                 <option value="trauma">Trauma</option>
                 <option value="paed">Pädiatrie</option>
+                <option value="gyn">Geburt &amp; Gyn</option>
             </select>
             <button class="start-btn" onclick="startMission()">Einsatz starten</button>
         </div>
@@ -47,6 +48,11 @@
                     <div class="cat-icon">🧸</div>
                     <strong>Pädiatrie</strong><br>
                     Kindernotfälle – z.B. Pseudokrupp, Fieberkrampf, Verbrühung, Reanimation.
+                </div>
+                <div class="category-desc" onclick="pickCategory('gyn')">
+                    <div class="cat-icon">🤰</div>
+                    <strong>Geburt &amp; Gyn</strong><br>
+                    Notfälle in der Schwangerschaft – z.B. Notgeburt, Eklampsie, Blutung, Vena-cava-Kompression.
                 </div>
             </div>
         </div>
@@ -204,6 +210,7 @@
                     <button onclick="switchTab('D')">D</button>
                     <button onclick="switchTab('E')">E</button>
                     <button onclick="switchTab('TRAUMA')" title="Trauma">🦴</button>
+                    <button id="tab-geburt" class="hidden" onclick="switchTab('GEBURT')" title="Geburt">🤱 Geburt</button>
                     <button id="tab-rea" class="hidden" onclick="toggleArrestHUD()">🫀 REA</button>
                     <button onclick="switchTab('HANDOVER')" class="handover-tab">🤝 Übergabe</button>
                 </div>
@@ -451,6 +458,8 @@
   <script src="js/rs-actions.js"></script>
   <script src="js/rs-cases.js"></script>
   <script src="js/rs-engine.js"></script>
+  <script src="js/rs-figuren.js"></script>
+  <script src="js/rs-geburt.js"></script>
   <script src="js/rs-ui.js"></script>
 </body>
 </html>

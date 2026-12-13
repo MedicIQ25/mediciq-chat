@@ -20,7 +20,7 @@
         { k: 'd', l: 'D', name: 'Neurologie' },
         { k: 'e', l: 'E', name: 'Erweiterte Untersuchung' }
     ];
-    const CATEGORY = { intern: 'Internistisch', neuro: 'Neurologisch', trauma: 'Trauma', paed: 'Pädiatrie' };
+    const CATEGORY = { intern: 'Internistisch', neuro: 'Neurologisch', trauma: 'Trauma', paed: 'Pädiatrie', gyn: 'Geburt & Gyn' };
 
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const nums = (a) => (Array.isArray(a) ? a : []).map(Number).filter(v => isFinite(v));

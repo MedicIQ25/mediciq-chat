@@ -615,7 +615,8 @@ const NEXT_CASE_PREVIEW = {
     intern: '🫀 Dein nächster Fall dreht sich um Herz, Kreislauf, Atmung oder Stoffwechsel – bleib nah am Monitor.',
     neuro: '🧠 Dein nächster Fall prüft Bewusstsein und neurologische Ausfälle – GCS, BE-FAST und Blutzucker im Blick.',
     trauma: '🦴 Dein nächster Fall ist ein Trauma – kritische Blutung zuerst, dann konsequent xABCDE.',
-    paed: '🧸 Dein nächster Fall ist ein Kindernotfall – ruhig bleiben, Eltern einbeziehen, altersgerecht handeln.'
+    paed: '🧸 Dein nächster Fall ist ein Kindernotfall – ruhig bleiben, Eltern einbeziehen, altersgerecht handeln.',
+    gyn: '🤰 Dein nächster Fall ist eine Schwangere – denk an zwei Patienten und an die Linksseitenlage.'
 };
 function updateNextCasePreview() {
     const cat = document.getElementById('categorySelector')?.value;

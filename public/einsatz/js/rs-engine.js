@@ -44,15 +44,22 @@ function pickDistractors(pool, count, isSame) {
     return picked;
 }
 function getAllCases() { const all = []; Object.keys(scenarioDB).forEach(cat => scenarioDB[cat].forEach(c => all.push(Object.assign({ category: cat }, c)))); return all; }
+// Vergleichsfälle für die Auswahlantworten der SINNHAFT-Übergabe: Fälle aus „Geburt & Gyn“ nur im
+// eigenen Thema, damit die Übergabe der bisherigen Fälle unverändert bleibt.
+function sinnhaftCases() { return getAllCases().filter(x => x.category !== 'gyn' || isGyn()); }
 function fmtTime(sec) { sec = Math.max(0, Math.floor(sec)); return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }
 function elapsedSec() { return p.evaluation && p.evaluation.startTime ? (Date.now() - p.evaluation.startTime) / 1000 : 0; }
 function flag(name) { return !!(p.activeCase && p.activeCase.flags && p.activeCase.flags[name]); }
 function done(token) { return (p.evaluation.diagnosticsDone || []).includes(token); }
 function markDone(token) { if (!p.evaluation.diagnosticsDone.includes(token)) p.evaluation.diagnosticsDone.push(token); }
 function isPaed() { return p.activeCategory === 'paed'; }
+function isGyn() { return p.activeCategory === 'gyn'; }
 function isTrauma() { return flag('trauma') || p.activeCategory === 'trauma'; }
+// Maßnahmen mit onlyFor gibt es nur in ihrem Thema (z.B. Geburt nur in 'gyn') - in allen anderen
+// Fällen sind sie unsichtbar und werden nirgends gewertet oder als Antwortmöglichkeit angeboten.
+function actionVisible(a) { return !a.onlyFor || a.onlyFor === p.activeCategory; }
 function ageLabel(c) { return c.ageUnit === 'M' ? `${c.age} Monate` : `${c.age} Jahre`; }
-function patientWord() { return isPaed() ? 'das Kind' : 'der Patient'; }
+function patientWord() { return isPaed() ? 'das Kind' : isGyn() ? 'die Patientin' : 'der Patient'; }
 function storageGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function storageSet(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* Storage blockiert (z.B. iFrame) */ } }
 function storageRemove(key) { try { localStorage.removeItem(key); } catch (e) { /* s.o. */ } }
@@ -109,18 +116,27 @@ function startMission(forcedCaseId) {
         evaluation: { startTime: Date.now(), ekgTime: 0, diagnosticsDone: [], medErrors: 0, errorDetails: [], contraDone: [], bleedingRegionsChecked: [], bleedingControlDone: false, copdOverO2: false, hdmStartDelay: null }
     };
 
-    // Patientenbild: Kinder als eigene Illustration, Erwachsene mit Ebenen-System
+    // Patientenbild: Kinder als eigene Illustration, Erwachsene mit Ebenen-System. Zuerst immer das
+    // bisherige Bild; die passende neue Figur (rs-figuren.js) ersetzt es nur, wenn ihre Datei vorhanden ist.
+    p.kindBild = isPaed();
+    p.figurAktiv = null;
     const view = document.getElementById('patient-view');
     const baseImg = document.getElementById('patient-body');
-    view.classList.toggle('paed-mode', isPaed());
+    view.classList.toggle('paed-mode', p.kindBild);
     if (baseImg) baseImg.src = asset(isPaed() ? 'patient-child.webp' : ((c.baseImage || 'patient-base') + '.webp'));
-    setSceneBackgroundImage(isPaed() ? null : SCENE_BACKGROUNDS[c.sceneCategory]);
+    setSceneBackgroundImage(p.kindBild ? null : SCENE_BACKGROUNDS[c.sceneCategory]);
+    if (typeof figurZuruecksetzen === 'function') figurZuruecksetzen();
 
     document.querySelectorAll('#patient-view .layer').forEach(l => {
         if (l.id !== 'patient-lips' && l.id !== 'layer-pullover' && l.id !== 'layer-hose') l.classList.add('hidden');
     });
     showLayer('layer-pullover'); showLayer('layer-hose');
     (c.initialLayers || []).forEach(showLayer);
+    if (typeof figurAnwenden === 'function') figurAnwenden(c);
+
+    // Geburt & Gyn: eigener Maßnahmen-Tab und Fallablauf (rs-geburt.js)
+    document.getElementById('tab-geburt')?.classList.toggle('hidden', !isGyn());
+    if (isGyn() && typeof gynStart === 'function') gynStart(c);
 
     document.getElementById('setup-area').classList.add('hidden');
     document.getElementById('sim-interface').classList.remove('hidden');
@@ -181,6 +197,7 @@ function switchTab(name) {
     else {
         let html = '<div class="action-grid">';
         (ACTIONS[name] || []).forEach((act, idx) => {
+            if (!actionVisible(act)) return;
             const crit = (act.token === 'tourniquet' || act.token === 'druckverband') && hasOpenCriticalBleeding();
             const active = act.toggleable && p[act.activeFlag];
             const isDone = !act.toggleable && done(act.token === 'o2_modal' ? 'o2_applied' : act.token);
@@ -211,7 +228,7 @@ const EQUIPMENT_REMOVE = {
         if (!p.o2Active) p.oxygenBoost = 0;
     },
     toggle_rtw: () => {
-        setSceneBackgroundImage(isPaed() ? null : SCENE_BACKGROUNDS[p.activeCase.sceneCategory]);
+        setSceneBackgroundImage(p.kindBild ? null : SCENE_BACKGROUNDS[p.activeCase.sceneCategory]);
         hideLayer('layer-trage-rtw');
         if (!isMuted && currentAmbientSound) currentAmbientSound.play().catch(() => {});
     }
@@ -235,10 +252,12 @@ function checkContra(token) {
 function processAction(tab, idx, delegated = false) {
     if (!p.activeCase || p.caseFinished) return;
     const action = ACTIONS[tab] && ACTIONS[tab][idx];
-    if (!action) return;
+    if (!action || !actionVisible(action)) return;
     if (action.toggleable && p[action.activeFlag]) { removeEquipment(action); return; }
 
     const t = action.token;
+    // Geburt & Gyn: Maßnahmen, die gerade nicht gehen (z.B. Seitenlage während des Krampfanfalls)
+    if (isGyn() && typeof gynBlockiert === 'function') { const msg = gynBlockiert(t); if (msg) { addToLog(msg); return; } }
     const lifesaving = /hws|tourniquet|druckverband|becken|blutung|x-check|dms|recap|fremdk/i.test(t);
     if (action.needsUpperSkin && p.isDressedUpper && !lifesaving) {
         addToLog(`⚠️ <span class="warn">Oberkörper ist bekleidet!</span> Entkleide zuerst den Oberkörper (Start-Tab).`);
@@ -306,12 +325,20 @@ function finalizeAction(action, delegated = false) {
     let text = finding(t, 'Durchgeführt.');
     let cls = '';
     let skipMark = false;
+    // Jugendliche (neue Figur) bleiben im Bild immer bekleidet - die Maßnahme selbst zählt trotzdem.
+    const bekleidetLassen = !!(p.figurAktiv && p.figurAktiv.immerBekleidet);
+
+    // Maßnahmen des Themas Geburt & Gyn (rs-geburt.js)
+    if (action.onlyFor === 'gyn' && typeof gynAction === 'function') {
+        const r = gynAction(t, action) || {};
+        text = r.text || text; cls = r.cls || ''; skipMark = !!r.skipMark;
+    }
 
     switch (t) {
         // ---------------- Lage / Anamnese ----------------
         case 'psa': text = 'Schutzausrüstung angelegt (Handschuhe, bei Bedarf FFP2-Maske, Schutzbrille, Kittel).'; p.psa = true; break;
-        case 'entkleiden_oben': p.isDressedUpper = false; hideLayer('layer-pullover'); text = 'Oberkörper entkleidet. Brustkorb frei.'; break;
-        case 'entkleiden_unten': p.isDressedLower = false; hideLayer('layer-hose'); text = 'Beine entkleidet.'; break;
+        case 'entkleiden_oben': p.isDressedUpper = false; if (!bekleidetLassen) hideLayer('layer-pullover'); text = 'Oberkörper entkleidet. Brustkorb frei.'; break;
+        case 'entkleiden_unten': p.isDressedLower = false; if (!bekleidetLassen) hideLayer('layer-hose'); text = 'Beine entkleidet.'; break;
         case 'OPQRST':
             text = (p.isArrest || p.gcs < 10) ? 'Nicht erhebbar – ' + patientWord() + ' ist nicht adäquat ansprechbar.' : finding('OPQRST');
             break;
@@ -335,7 +362,7 @@ function finalizeAction(action, delegated = false) {
         case 'call_pol': text = 'Leitstelle: Polizei alarmiert und auf Anfahrt.'; p.polCalled = true; break;
         case 'toggle_rtw':
             p.inRTW = true;
-            setSceneBackgroundImage(isPaed() ? null : RTW_BACKGROUND_FILE);
+            setSceneBackgroundImage(p.kindBild ? null : RTW_BACKGROUND_FILE);
             showLayer('layer-trage-rtw');
             if (currentAmbientSound && !currentAmbientSound.paused) currentAmbientSound.pause();
             text = 'Patient liegt jetzt im RTW – geschützte, warme Umgebung.';
@@ -569,11 +596,14 @@ function finalizeAction(action, delegated = false) {
         // ---------------- REANIMATION ----------------
         case 'pads':
             p.pads = true; p.discovered.hr = true; p.monitorEkg = true; showLayer('layer-pads');
-            if (p.isDressedUpper) { p.isDressedUpper = false; hideLayer('layer-pullover'); }
+            if (p.isDressedUpper) { p.isDressedUpper = false; if (!bekleidetLassen) hideLayer('layer-pullover'); }
             text = 'Oberkörper freigemacht, AED eingeschaltet, Pads geklebt. AED: „Analyse starten – Patient nicht berühren!“';
             document.getElementById('btn-pads-cpr')?.classList.add('done-task');
             break;
     }
+
+    // Geburt & Gyn: Hinweise zu allgemeinen Maßnahmen bei Schwangeren (z.B. Seitenlage nach links)
+    if (isGyn() && typeof gynNachMassnahme === 'function') ({ text, skipMark } = gynNachMassnahme(t, text, skipMark));
 
     if (!skipMark) markDone(t);
     if (delegated) { p.helperBusyWith = null; addToLog(`<strong>${escHtml(action.label)}:</strong> Dein Helfer hat das übernommen. ${text}`); }
@@ -661,6 +691,8 @@ function startCooling() {
     if (c.id === 'rs_hitze_01') { p.coolingActive = true; p.stressFactor = Math.max(1.0, p.stressFactor - 0.3); return 'Aktive Kühlung: Kleidung geöffnet, feuchte Tücher, Kühlpacks an Hals/Leiste/Achsel.'; }
     if (c.id === 'rs_fieber_01') { p.coolingActive = true; return 'Kind leicht entkleidet, lauwarme Wadenwickel angelegt.'; }
     if (c.id === 'rs_ana_01') return 'Stachel ausgekratzt, Einstichstelle mit Kühlpack gekühlt.';
+    // Verbrühung beim Kleinkind (ca. 15–20 % KOF): keine aktive Kühlung durch den Rettungsdienst (NotSan-Lektion 5.15, RS-Lektion 33)
+    if (c.id === 'rs_verbruehung_kind') return '<span class="warn">Kühlung begonnen – falsch: Der Rettungsdienst kühlt eine Verbrühung nicht aktiv; ein Kleinkind mit ca. 15–20 % KOF kühlt sehr schnell aus. Kühlung beenden, steril und trocken abdecken, warm halten.</span>';
     if (flag('burn')) {
         if (isPaed()) { addToLog(`⚠️ <span class="warn">Kind: Kühlung nur kurz und lauwarm – Unterkühlungsgefahr!</span>`); }
         return 'Kurz mit lauwarmem Wasser gekühlt (max. 10 Minuten, nur bei kleinen Flächen).';
@@ -711,10 +743,12 @@ function rhythmDescription() {
 // ------------------------------------------------------------------------------------------
 function callNA() {
     if (p.naCalled) { addToLog(`<strong>Notarzt:</strong> ist bereits alarmiert${p.naOnScene ? ' und vor Ort' : ''}.`); return; }
-    p.naCalled = true; p.naCallTime = Date.now(); p.naArrivalAt = Date.now() + NA_DELAY_MS;
+    // Anfahrtszeit: Test-Vorgabe (window.RS_NA_DELAY_MS) > Angabe im Fall (naDelayMs) > Standard
+    const delay = (typeof window !== 'undefined' && window.RS_NA_DELAY_MS) || p.activeCase.naDelayMs || NA_DELAY_MS;
+    p.naCalled = true; p.naCallTime = Date.now(); p.naArrivalAt = Date.now() + delay;
     markDone('call_nef');
     p.stressFactor = Math.max(1.0, p.stressFactor - 0.2);
-    addToLog(`<strong>🚑 Notarzt nachgefordert:</strong> Leitstelle bestätigt – NEF ist alarmiert, Eintreffen in ca. ${Math.round(NA_DELAY_MS / 60000 * 10) / 10} Minuten.`);
+    addToLog(`<strong>🚑 Notarzt nachgefordert:</strong> Leitstelle bestätigt – NEF ist alarmiert, Eintreffen in ca. ${Math.round(delay / 60000 * 10) / 10} Minuten.`);
     updateNaBadge(); refreshTab();
 }
 
@@ -783,6 +817,9 @@ setInterval(() => {
         if (c.vitals.stemi || c.lungSound === 'rasseln' || flag('copd')) { p.spo2 -= 0.4; p.hr += 0.3; }
     }
     if (p.gcs <= 8 && noAirwayProtection) { p.spo2 -= 0.5; warnOnce('airway_gcs', `⚠️ <span class="critical">Schnarchende Atmung – bei GCS ≤ 8 sind die Atemwege gefährdet (Seitenlage / Esmarch / Atemwegshilfe)!</span>`); }
+
+    // Geburt & Gyn: Geburtsverlauf, Krampfanfall, Lagerung der Schwangeren (rs-geburt.js)
+    if (isGyn() && typeof gynTick === 'function') gynTick();
 
     // Kühlung (Hitzschlag/Fieber)
     if (p.coolingActive && p.temp > 37.5) p.temp -= 0.03;
@@ -883,7 +920,8 @@ function triggerArrest(forcedRhythm) {
         p.rhythm = mech ? (roll < 0.5 ? 'PEA' : 'ASY') : (roll < 0.6 ? 'VF' : roll < 0.8 ? 'ASY' : 'PEA');
     }
     p.arrestStartTime = Date.now();
-    addToLog(`🚨 <span class="critical">${patientWord() === 'das Kind' ? 'Das Kind' : 'Der Patient'} ist bewusstlos, atmet nicht normal – HERZ-KREISLAUF-STILLSTAND!</span>`);
+    const wer = patientWord();
+    addToLog(`🚨 <span class="critical">${wer.charAt(0).toUpperCase() + wer.slice(1)} ist bewusstlos, atmet nicht normal – HERZ-KREISLAUF-STILLSTAND!</span>`);
     const hint = document.getElementById('rea-hint');
     if (hint) hint.textContent = isPaed()
         ? 'Kind/Säugling: 5 initiale Beatmungen, dann 15:2 · AED mit Kinder-Pads/-Modus · Notarzt nachfordern!'
@@ -1214,14 +1252,14 @@ function renderSinnhaftI(body) {
     const c = p.activeCase;
     p.sinnhaft.stepRequiredKeys = ['age'];
     const correct = ageLabel(c);
-    const pool = getAllCases().filter(x => x.id !== c.id && (x.ageUnit || 'J') === (c.ageUnit || 'J')).map(ageLabel).filter(a => a !== correct);
+    const pool = sinnhaftCases().filter(x => x.id !== c.id && (x.ageUnit || 'J') === (c.ageUnit || 'J')).map(ageLabel).filter(a => a !== correct);
     const options = shuffleCopy([correct, ...pickDistractors(pool, 3, (a, b) => a === b)]);
-    body.innerHTML = `<p class="modal-hint"><strong>I – Identifikation:</strong> Wie alt ist ${isPaed() ? 'das Kind' : 'dein Patient'}?</p>${mcBlock('I', 'age', 'Alter:', options, correct)}${continueBtn(false)}`;
+    body.innerHTML = `<p class="modal-hint"><strong>I – Identifikation:</strong> Wie alt ist ${isPaed() ? 'das Kind' : isGyn() ? 'deine Patientin' : 'dein Patient'}?</p>${mcBlock('I', 'age', 'Alter:', options, correct)}${continueBtn(false)}`;
 }
 function renderSinnhaftNEvent(body) {
     const c = p.activeCase;
     p.sinnhaft.stepRequiredKeys = ['diagnosis', 'env'];
-    const dxPool = getAllCases().filter(x => x.category !== p.activeCategory && x.diagnosis !== c.diagnosis).map(x => x.diagnosis);
+    const dxPool = sinnhaftCases().filter(x => x.category !== p.activeCategory && x.diagnosis !== c.diagnosis).map(x => x.diagnosis);
     const dxOptions = shuffleCopy([c.diagnosis, ...pickDistractors(dxPool, 3, (a, b) => a === b)]);
     const envOptions = shuffleCopy([c.env, ...pickDistractors(SINNHAFT_ENV_VALUES.filter(v => v !== c.env), 3, (a, b) => a === b)]);
     body.innerHTML = `<p class="modal-hint"><strong>N – Notfallereignis:</strong> Was ist passiert, und wo?</p>
@@ -1238,7 +1276,7 @@ function renderSinnhaftNPrio(body) {
     ].filter(v => v.known);
     p.sinnhaft.stepRequiredKeys = cand.map(v => v.key);
     if (!cand.length) { body.innerHTML = `<p class="modal-hint"><strong>N – Notfallpriorität:</strong> Es wurden keine Vitalwerte erhoben – diese Frage entfällt.</p>${continueBtn(true)}`; return; }
-    const all = getAllCases().filter(x => x.id !== c.id);
+    const all = sinnhaftCases().filter(x => x.id !== c.id);
     body.innerHTML = `<p class="modal-hint"><strong>N – Notfallpriorität:</strong> Wie ist der aktuelle Zustand?</p>` + cand.map(v => {
         const correct = String(v.val);
         const pool = all.map(x => String(v.pool(x))).filter(x => x !== correct);
@@ -1249,7 +1287,7 @@ function renderSinnhaftNPrio(body) {
 // H – Handlungen: RS-Maßnahmen statt Medikamente
 function renderSinnhaftH(body) {
     const therapyTokens = [];
-    Object.values(ACTIONS).flat().forEach(a => { if (a.therapy && !therapyTokens.includes(a.token)) therapyTokens.push(a.token); });
+    Object.values(ACTIONS).flat().forEach(a => { if (a.therapy && actionVisible(a) && !therapyTokens.includes(a.token)) therapyTokens.push(a.token); });
     const doneTherapy = therapyTokens.filter(t => done(t === 'o2_modal' ? 'o2_applied' : t));
     const capped = shuffleCopy(doneTherapy).slice(0, 2);
     p.sinnhaft.stepRequiredKeys = capped.map((_, i) => `m${i}`);
@@ -1273,7 +1311,7 @@ function renderSinnhaftA(body) {
         return;
     }
     p.sinnhaft.stepRequiredKeys = chosen;
-    const others = getAllCases().filter(x => x.id !== p.activeCase.id);
+    const others = sinnhaftCases().filter(x => x.id !== p.activeCase.id);
     body.innerHTML = `<p class="modal-hint"><strong>A – Anamnese:</strong> Was wurde bei der SAMPLER-Anamnese berichtet?</p>` + chosen.map(l => {
         const correct = p.samplerCaptured[l];
         const pool = others.map(x => x.sampler && x.sampler[l]).filter(t => t && t !== '-' && t !== correct);
@@ -1308,14 +1346,14 @@ function renderSinnhaftF(body) {
             const f = facts[i];
             const optsEl = document.getElementById(`sinnhaft-options-${f.subKey}`);
             // Distraktor: eine andere, plausible Antwort aus derselben Kategorie
-            const alt = getAllCases().filter(x => x.id !== p.activeCase.id);
+            const alt = sinnhaftCases().filter(x => x.id !== p.activeCase.id);
             let wrong = null;
             if (f.stepKey === 'I') wrong = pickDistractors(alt.map(ageLabel).filter(a => a !== f.correct), 1, (a, b) => a === b)[0];
             else if (f.stepKey === 'N_EVENT' && f.subKey === 'diagnosis') wrong = pickDistractors(alt.map(x => x.diagnosis).filter(d => d !== f.correct), 1, (a, b) => a === b)[0];
             else if (f.stepKey === 'N_EVENT') wrong = pickDistractors(SINNHAFT_ENV_VALUES.filter(v => v !== f.correct), 1, (a, b) => a === b)[0];
             else if (f.stepKey === 'N_PRIO') wrong = String(parseInt(f.correct, 10) + (Math.random() < 0.5 ? -12 : 12));
             else if (f.stepKey === 'A') wrong = pickDistractors(alt.map(x => x.sampler && x.sampler[f.subKey]).filter(t => t && t !== '-' && t !== f.correct), 1, (a, b) => a === b)[0];
-            else if (f.stepKey === 'H') wrong = pickDistractors(Object.values(ACTIONS).flat().filter(a => a.therapy).map(a => actionLabel(a.token)).filter(l => l !== f.correct), 1, (a, b) => a === b)[0];
+            else if (f.stepKey === 'H') wrong = pickDistractors(Object.values(ACTIONS).flat().filter(a => a.therapy && actionVisible(a)).map(a => actionLabel(a.token)).filter(l => l !== f.correct), 1, (a, b) => a === b)[0];
             if (wrong) { corruptedIndex = i; display[i] = sinnhaftFactDisplay(f.stepKey, f.subKey, wrong); } else hasError = false;
             void optsEl;
         }
@@ -1366,7 +1404,7 @@ function answerSinnhaftMC(stepKey, subKey, selected, correct, correctLabel) {
 function renderSinnhaftT(body) {
     const c = p.activeCase;
     p.sinnhaft.stepRequiredKeys = ['safety', 'support'];
-    const others = getAllCases().filter(x => x.id !== c.id);
+    const others = sinnhaftCases().filter(x => x.id !== c.id);
     body.innerHTML = `<p class="modal-hint"><strong>T – Teamfragen:</strong> Kurze Rückfragen vom Übernahmeteam.</p>` +
         [{ key: 'safety', label: 'Sicherheitslage am Einsatzort:' }, { key: 'support', label: 'Nachforderung / Unterstützung:' }].map(f => {
             const correct = c.fourS[f.key];
@@ -1455,6 +1493,9 @@ function buildScoreEvents() {
     // Fallentscheidende RS-Maßnahmen
     (c.requiredActions || []).forEach(r => { if (!reqFulfilled(r)) push(`${r.text} – nicht durchgeführt.`, r.weight, r.letter, r.critical); });
     (c.contraActions || []).forEach(r => { if (p.evaluation.contraDone.includes(r.token)) push(`Kontraindiziert: ${r.text}`, r.weight, 'uebergreifend', true); });
+
+    // Geburt & Gyn: zeitabhängige Punkte (z.B. zu früh abgenabelt) - nur im Thema 'gyn'
+    if (isGyn() && typeof gynScoreEvents === 'function') gynScoreEvents(push);
 
     // Kunstfehler & Handhabungsfehler
     const errs = [...new Set(p.evaluation.errorDetails || [])];
