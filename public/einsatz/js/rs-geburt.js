@@ -24,6 +24,62 @@ const GYN_ABNABELN_MIN_S = 50;          // vitale Neugeborene etwa 1 min nach de
 const GYN_WAERME_MAX_S = 90;            // danach kühlt das nasse Neugeborene merklich aus
 
 function gynCfg() { return (p.activeCase && p.activeCase.gyn) || {}; }
+
+// --- Geburtsfenster (geburt-fenster.js) ---
+// Bei laufender Geburt (gyn.geburt) wird die Geburt im eigenen Fenster begleitet. Die Einzelknöpfe
+// mit fenster: true sind dann ausgeblendet; das Fenster meldet die erledigten Schritte als die
+// bisherigen Tokens zurück, damit requiredActions/contraActions unverändert werten.
+const GYN_FENSTER_MAP = { kopf_angesehen: 'kopf_sichtbar', vaginal: 'vaginal_unters', vorbereitet: 'geburt_vorbereiten', mitpressen: 'mitpressen',
+    kopf_kontrolliert: 'kopf_fuehren', gezogen: 'kind_ziehen', nb_warm: 'nb_waerme', abgesaugt: 'nb_absaugen', apgar: 'apgar',
+    abgenabelt: 'abnabeln', blutung: 'blutung_pp', plazenta: 'plazenta' };
+// Geräusche aus dem ElevenLabs-Auftrag – erst eintragen, wenn die Dateien in assets/geburt/ liegen.
+const GYN_TOENE = {};
+function gynFensterAktiv() { return !!(window.GeburtFenster && p.activeCase && p.activeCase.gyn && p.activeCase.gyn.geburt); }
+function gynKnopfSichtbar(a) {
+    if (a.token === 'geburt_fenster') return gynFensterAktiv();
+    if (a.fenster && gynFensterAktiv()) return false;
+    return true;
+}
+function gynFensterStarten(spaet) {
+    const g = p.gyn;
+    if (!g || !gynFensterAktiv()) return;
+    if (g.fenster) { addToLog('ℹ️ Die Geburt ist abgeschlossen – das Geburtsprotokoll steht im Einsatzprotokoll.'); return; }
+    if (currentPatientSound) currentPatientSound.pause();
+    GeburtFenster.oeffnen({
+        rolle: 'rs', sitzung: g.fensterSitzung, fall: p.activeCase, spaet: !!spaet,
+        erledigt: { kopf_angesehen: done('kopf_sichtbar') },
+        geschlecht: 'Mädchen', mutterpass: finding('mutterpass', ''),
+        toene: GYN_TOENE, stumm: () => isMuted,
+        onPause: () => {
+            g.fensterGeparkt = Date.now();
+            if (p.activeCase.patientSound) playPatientSound(p.activeCase.patientSound);
+        },
+        onEnde: gynFensterEnde
+    });
+}
+function gynFensterEnde(erg) {
+    const g = p.gyn;
+    if (!g) return;
+    g.fenster = erg;
+    erg.schritte.forEach(k => { const t = GYN_FENSTER_MAP[k]; if (t) markDone(t); });
+    // Kunstfehler im Fenster zählen wie der Klick auf den Einzelknopf
+    ['kind_ziehen', 'vaginal_unters', 'nb_absaugen'].forEach(t => {
+        if (done(t) && (p.activeCase.contraActions || []).some(c => c.token === t) && !p.evaluation.contraDone.includes(t)) p.evaluation.contraDone.push(t);
+    });
+    if (erg.schritte.includes('gezogen')) addToLog('🛑 <span class="critical">KUNSTFEHLER: Niemals am Kopf des Kindes ziehen – Verletzungsgefahr für die Halswirbelsäule des Neugeborenen! Die Drehung abwarten und den Kopf nur führen.</span>');
+    if (erg.kind.geboren) {
+        g.geburt = 'geboren'; g.geborenZeit = Date.now(); g.nbWarmZeit = Date.now(); g.plazentaGeboren = true;
+        g.abgenabelt = !!erg.kind.abgenabelt;
+        p.activeCase.patientSound = '';
+        if (currentPatientSound) currentPatientSound.pause();
+        p.hr = Math.max(90, p.hr - 8);
+        if (erg.mutter.atonie && !erg.mutter.behandelt) { p.hr += 15; p.rr_sys -= 15; p.rr_dia -= 8; }
+    }
+    const zeilen = erg.protokoll.map(e => `<div class="${e.art ? 'gf-p-' + e.art : ''}">[${e.zeit}] ${e.text.replace(/🛑/g, '⚠️')}</div>`).join('');
+    addToLog(`🤰 <strong>Geburt begleitet</strong> – Maßstab: ${erg.regel.name}. <details><summary>Geburtsprotokoll ansehen</summary>${zeilen}</details>`);
+    if (erg.hinweise.length) addToLog(`💡 <span class="info">Hinweise zur Geburt: ${erg.hinweise.map(escHtml).join(' · ')}</span>`);
+    updateUI(); refreshTab();
+}
 function gynSek(seit) { return seit ? (Date.now() - seit) / 1000 : 0; }
 function gynGeboren() { return !!(p.gyn && p.gyn.geburt === 'geboren'); }
 
@@ -39,12 +95,14 @@ function gynStart(c) {
         nbWarmZeit: null, nbKalt: false, abgesaugt: false, apgar: [],
         abgenabelt: false, abnabelnZuFrueh: false, abnabelnFalsch: null,
         plazentaGeboren: false,
+        fenster: null, fensterSitzung: jetzt, fensterGeparkt: 0,
         // Krampfanfall (Eklampsie)
         krampf: !!cfg.krampfSek, krampfBis: cfg.krampfSek ? jetzt + cfg.krampfSek * 1000 : null,
         krampfEnde: null, zweiterKrampf: false
     };
     // Während des Anfalls ist keine Seitenlage möglich – die Atemweg-Warnung kommt erst danach
     if (p.gyn.krampf) p.warnedOnce.airway_gcs = true;
+    if (window.GeburtFenster) GeburtFenster.zuruecksetzen();
 }
 
 // Maßnahmen, die gerade nicht durchführbar sind (Meldung statt Ausführung)
@@ -287,8 +345,19 @@ function gynTick() {
         }
     }
 
-    // --- Geburt ---
-    if (cfg.geburt && g.geburt !== 'geboren') {
+    // --- Geburt im Geburtsfenster: es öffnet sich nach 2,5 min (bzw. 1 min nach dem Verlassen) von selbst ---
+    if (cfg.geburt && gynFensterAktiv()) {
+        if (!g.fenster && !GeburtFenster.istOffen()) {
+            const faellig = g.fensterGeparkt ? jetzt - g.fensterGeparkt > 60000 : gynSek(p.evaluation.startTime) * 1000 >= GYN_KOPF_AUTO_MS;
+            if (faellig) {
+                addToLog('🚨 <span class="critical">Die Patientin schreit: „Es kommt!“ – der Kopf schneidet durch.</span>');
+                gynFensterStarten(true);
+            } else if (jetzt >= g.naechsteWehe) {
+                g.naechsteWehe = jetzt + GYN_WEHE_ABSTAND_MS;
+                addToLog('💢 <strong>Wehe:</strong> Die Patientin stöhnt und presst mit, in der Wehe wird der kindliche Kopf sichtbar.');
+            }
+        }
+    } else if (cfg.geburt && g.geburt !== 'geboren') {
         if (jetzt >= g.naechsteWehe) {
             g.naechsteWehe = jetzt + GYN_WEHE_ABSTAND_MS;
             addToLog(g.geburt === 'kopf_sichtbar'
@@ -320,7 +389,10 @@ function gynScoreEvents(push) {
     const g = p.gyn;
     if (!g) return;
     const cfg = gynCfg();
-    if (cfg.geburt) {
+    if (cfg.geburt && g.fenster) {
+        g.fenster.fehler.forEach(f => push(f.text, f.w, f.l));
+        if (g.rtwVorGeburt) push('Mit sichtbarem Kopf in den RTW verlegt – die Geburt findet vor Ort statt.', 20, 'SZENE');
+    } else if (cfg.geburt) {
         if (g.unvorbereitet && done('geburt_vorbereiten')) push('Geburt erst vorbereitet, als das Kind schon kam (warme Tücher, 2 sterile Nabelklemmen, sterile Schere).', 15, 'E');
         if (g.rtwVorGeburt) push('Mit sichtbarem Kopf in den RTW verlegt – die Geburt findet vor Ort statt.', 20, 'SZENE');
         if (g.abnabelnZuFrueh) push('Zu früh abgenabelt – bei vitalen Neugeborenen etwa 1 Minute warten.', 10, 'C');

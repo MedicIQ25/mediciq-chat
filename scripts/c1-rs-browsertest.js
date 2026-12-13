@@ -17,6 +17,7 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { execFileSync } = require('child_process');
+const { geburtDurchspielen } = require('./geburt-fenster-durchlauf');
 
 function playwright() {
     try { return require('playwright'); } catch (e) { /* global */ }
@@ -197,74 +198,61 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const t0 = Date.now();
     try {
-        // =========================== 1. Notgeburt – richtiger Weg ===========================
-        console.log('rs_gyn_01 Notgeburt (richtiger Weg, Übergabe über SINNHAFT)');
+        // =========================== 1. Notgeburt – richtiger Weg (Geburtsfenster) ===========================
+        console.log('rs_gyn_01 Notgeburt (richtiger Weg im Geburtsfenster, Übergabe über SINNHAFT)');
+        const fensterOeffnen = async (pg, variante) => {
+            await pg.evaluate(v => { window.GEBURT_TEST = { tempo: 8, variante: v }; switchTab('GEBURT'); }, variante);
+            await pg.click('#tab-content .action-btn:has-text("Geburtsfenster")');
+            await pg.waitForSelector('#gf-overlay .gf-panel');
+        };
+        const ruhig = { umschlingung: false, reize: false, atonie: false, plazenta: false };
         let page = await oeffne(ctx, `${BASIS}/einsatz/?fall=rs_gyn_01`, konsole);
         let z = await zustand(page);
         pruefe(z.geburtTab, 'Geburt-Tab sichtbar');
         pruefe(z.gyn && z.gyn.geburt === 'kopf_sichtbar', 'Geburt läuft, Kopf sichtbar');
         pruefe(await figurWarten(page, 'patient-schwangere.webp') && !(await zustand(page)).paed, 'Schwangerenfigur geladen');
-        const knoepfe = await page.evaluate(() => { switchTab('GEBURT'); const n = document.querySelectorAll('#tab-content .action-btn').length; switchTab('ANAMNESE'); return n; });
-        pruefe(knoepfe === 11, `Geburt-Tab mit 11 Maßnahmen (${knoepfe})`);
+        const knoepfe = await page.evaluate(() => { switchTab('GEBURT'); const n = [...document.querySelectorAll('#tab-content .action-btn')].map(b => b.textContent); switchTab('ANAMNESE'); return n; });
+        pruefe(knoepfe.length === 3 && /Geburtsfenster/.test(knoepfe[0]), `Geburt-Tab: Fensterknopf, Kopf nachsehen, Blutung (${knoepfe.length}: ${knoepfe.join(' | ')})`);
         await grundcheck(page);
-        for (const t of ['psa', 'call_nef', 'call_hebamme', 'entkleiden_unten', 'kopf_sichtbar', 'geburt_vorbereiten']) await tue(page, t);
+        for (const t of ['psa', 'call_nef', 'call_hebamme', 'entkleiden_unten', 'kopf_sichtbar']) await tue(page, t);
         pruefe((await log(page)).includes('NEF ist alarmiert, Eintreffen in ca. 10 Minuten'), 'Notarzt-Anfahrt 10 Minuten (naDelayMs)');
-        await tue(page, 'kopf_fuehren');
+        await page.clock.resume();
+        await fensterOeffnen(page, { ...ruhig, umschlingung: true, reize: true, atonie: true, plazenta: true });
+        let gf = await geburtDurchspielen(page, { rs: true, kopf: 'damm', schulter: 'senken', lage: 'halbsitzend', cm: '1520', kl: '5', nabel: true });
+        pruefe(!gf.fehler.length, 'Geburtsfenster ohne Fehler ' + JSON.stringify(gf.fehler.map(f => f.key)));
+        pruefe(/RS-Lektion/.test(gf.regel.quelle), 'Maßstab RS-Lektion und BPR');
         z = await zustand(page);
-        pruefe(!z.done.includes('kopf_fuehren') && z.gyn.geburt === 'kopf_sichtbar', 'Kopf führen vor Geburt des Kopfes geht noch nicht');
-        await tue(page, 'mitpressen');
-        z = await zustand(page);
-        pruefe(z.gyn.geburt === 'kopf_geboren' && !z.gyn.unvorbereitet, 'Mitpressen: Kopf geboren (vorbereitet)');
-        await tue(page, 'kopf_fuehren');
-        z = await zustand(page);
-        pruefe(z.gyn.geburt === 'geboren', 'Kopf geführt: Kind geboren');
-        await tue(page, 'nb_waerme');
-        await tue(page, 'apgar');
-        z = await zustand(page);
-        pruefe(!z.done.includes('apgar'), 'APGAR vor 1 Minute wird nicht gezählt');
-        await page.clock.runFor(55000);
-        await tue(page, 'apgar');
-        pruefe((await log(page)).includes('APGAR nach 1 Minute') && (await log(page)).includes('9 Punkte'), 'APGAR nach 1 Minute = 9');
-        await tue(page, 'abnabeln', 'richtig');
-        await tue(page, 'blutung_pp');
-        await tue(page, 'plazenta');
+        pruefe(z.gyn.geburt === 'geboren' && ['kopf_sichtbar', 'geburt_vorbereiten', 'mitpressen', 'kopf_fuehren', 'nb_waerme', 'apgar', 'abnabeln', 'blutung_pp', 'plazenta'].every(t => z.done.includes(t)),
+            'Fenster meldet die Schritte als bisherige Tokens ' + JSON.stringify(z.done));
+        pruefe((await log(page)).includes('Geburt begleitet'), 'Geburtsprotokoll im Einsatzprotokoll');
         for (const t of ['spo2_clip', 'puls', 'temperatur', 'BZ']) await tue(page, t);
-        // AF, GCS, Mundraum, Lunge, X und RR (Fenster bzw. Oberkörper) hier direkt als erhoben markieren
         await page.evaluate(() => { p.discovered.af = true; p.discovered.gcs = true; p.discovered.rr = true; ['mundraum', 'Lunge', 'X-Check', 'RR_Measure'].forEach(markDone); });
-        await page.clock.runFor(250000);
-        pruefe((await log(page)).includes('Plazenta wird spontan geboren'), 'Plazenta kommt nach einigen Minuten');
         let erg = await uebergabe(page, 'Notgeburt (Geburt vor Ort)', 'Gynäkologie / Geburtshilfe');
         pruefe(erg.auswertung, 'Auswertung erscheint');
         pruefe(erg.ergebnis && erg.ergebnis.kategorie === 'gyn' && erg.ergebnis.fallId === 'rs_gyn_01', 'Ergebnis-Nachricht mit kategorie gyn');
-        const gynAbzug = erg.events.filter(e => /abgenabelt|Nabelklemmen|Geburt erst|RTW verlegt|Neugeborenes|abgesaugt|nicht durchgeführt|Kontraindiziert/.test(e));
+        const gynAbzug = erg.events.filter(e => /abgenabelt|Nabelklemmen|Geburt erst|RTW verlegt|Neugeborenes|abgesaugt|nicht durchgeführt|Kontraindiziert|Kopf beim|Nabelschnur|Blutung nach/.test(e));
         pruefe(!gynAbzug.length, 'keine Abzüge bei richtigem Geburtsablauf ' + JSON.stringify(gynAbzug));
-        console.log(`  Gesamt ${erg.gesamt} %, offene Punkte: ${erg.events.length}`);
+        console.log(`  Gesamt ${erg.gesamt} %, offene Punkte: ${erg.events.length}, Hinweise im Fenster: ${gf.hinweise.length}`);
         await page.close();
 
         // =========================== 2. Notgeburt – typische Fehler ===========================
-        console.log('rs_gyn_01 Notgeburt (Fehlerweg)');
+        console.log('rs_gyn_01 Notgeburt (Fehlerweg, Fenster öffnet sich von selbst)');
         page = await oeffne(ctx, `${BASIS}/einsatz/?fall=rs_gyn_01`, konsole);
         await tue(page, 'toggle_rtw');
         await tue(page, 'vaginal_unters');
-        await page.clock.runFor(150000);
-        z = await zustand(page);
-        pruefe(z.gyn.geburt === 'kopf_geboren' && z.gyn.unvorbereitet, 'Kopf kommt nach ca. 2,5 min von selbst, unvorbereitet');
-        await tue(page, 'kind_ziehen');
-        await page.clock.runFor(42000);
-        z = await zustand(page);
-        pruefe(z.gyn.geburt === 'geboren', 'Kind kommt von selbst');
-        await tue(page, 'abnabeln', 'nah');
-        await tue(page, 'nb_absaugen');
-        await page.clock.runFor(95000);
-        pruefe((await log(page)).includes('kühlt aus'), 'Warnung: Neugeborenes kühlt aus');
-        await tue(page, 'nb_waerme');
+        await page.clock.resume();
+        await page.evaluate(v => { window.GEBURT_TEST = { tempo: 8, variante: v }; p.evaluation.startTime = Date.now() - 151000; }, { ...ruhig, umschlingung: true });
+        await page.waitForFunction(() => GeburtFenster.istOffen(), null, { timeout: 6000 });
+        pruefe(await page.evaluate(() => GeburtFenster._zustand().phase === 3), 'Fenster öffnet sich nach 2,5 min von selbst in der Geburtsphase');
+        gf = await geburtDurchspielen(page, { rs: true, kopf: 'keine', schulter: 'senken', nabel: false, frueh: true, absaugen: true, ziehen: true, spaetWarm: true, cm: '30', kl: '5' });
+        pruefe(JSON.stringify(gf.fehler.map(f => f.key).sort()) === JSON.stringify(['abnabeln_frueh', 'absaugen', 'kalt', 'kopf_ungebremst']), 'Fensterfehler ' + JSON.stringify(gf.fehler.map(f => f.key)));
         erg = await beenden(page);
         pruefe(erg.auswertung, 'Auswertung erscheint');
         for (const [teil, m] of [['RTW verlegt', 'RTW vor der Geburt'], ['Am Kopf des Kindes gezogen', 'am Kind ziehen'], ['Vaginale Untersuchung', 'vaginale Untersuchung'],
-            ['Zu früh abgenabelt', 'zu früh abgenabelt'], ['Nabelklemmen falsch', 'Klemmenposition'], ['zu spät abgetrocknet', 'Wärme zu spät'], ['abgesaugt', 'Absaugen'],
+            ['Zu früh abgenabelt', 'zu früh abgenabelt'], ['zu spät warm eingewickelt', 'Wärme zu spät'], ['abgesaugt', 'Absaugen'], ['Kopf beim Durchtritt', 'Kopf unkontrolliert'],
             ['Geburt vorbereitet (warme Tücher, 2 sterile Nabelklemmen, sterile Schere) – nicht durchgeführt', 'Geburt nicht vorbereitet']]) pruefe(hat(erg.events, teil), 'Abzug: ' + m);
         z = await zustand(page);
-        pruefe(z.fehler.some(f => f.includes('Niemals am Kopf des Kindes ziehen')), 'Ziehen am Kind steht bei den kritischen Fehlern');
+        pruefe(z.fehler.some(f => f.includes('Am Kopf des Kindes gezogen') || f.includes('Niemals am Kopf')), 'Ziehen am Kind steht bei den kritischen Fehlern ' + JSON.stringify(z.fehler).slice(0, 200));
         await page.close();
 
         // =========================== 3. Eklampsie ===========================

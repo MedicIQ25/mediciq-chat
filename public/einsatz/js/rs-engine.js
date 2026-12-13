@@ -198,6 +198,7 @@ function switchTab(name) {
         let html = '<div class="action-grid">';
         (ACTIONS[name] || []).forEach((act, idx) => {
             if (!actionVisible(act)) return;
+            if (typeof gynKnopfSichtbar === 'function' && !gynKnopfSichtbar(act)) return;
             const crit = (act.token === 'tourniquet' || act.token === 'druckverband') && hasOpenCriticalBleeding();
             const active = act.toggleable && p[act.activeFlag];
             const isDone = !act.toggleable && done(act.token === 'o2_modal' ? 'o2_applied' : act.token);
@@ -275,7 +276,8 @@ function processAction(tab, idx, delegated = false) {
         o2_modal: () => document.getElementById('o2-modal').classList.remove('hidden'),
         'AF_zählen': showAFModal, gcs: showGCSModal, recap: showReCapModal, befast: showBefastModal,
         blutungsraeume: showBleedingModal, mundraum: showMouthModal, SAMPLER: showSamplerModal,
-        '4s_check': showFourSModal, qsofa: showQsofaModal
+        '4s_check': showFourSModal, qsofa: showQsofaModal,
+        geburt_fenster: () => gynFensterStarten(false)
     };
     if (modalMap[t]) { modalMap[t](); return; }
 

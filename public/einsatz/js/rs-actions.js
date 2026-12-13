@@ -130,19 +130,21 @@ const ACTIONS = {
         { label: 'Vakuummatratze', token: 'vakuum', needsMaterial: true, mat: ['Vakuummatratze', 'Absaugpumpe', 'Schaufeltrage'], time: 20, therapy: true }
     ],
     // Geburt (eigener Tab, nur im Thema 'gyn' sichtbar). Ablauf und Texte: rs-geburt.js
+    // fenster: true = bei laufender Geburt im Geburtsfenster (geburt-fenster.js) statt als Einzelknopf
     GEBURT: [
+        { label: '🤰 Geburt begleiten (Geburtsfenster)', token: 'geburt_fenster', onlyFor: 'gyn' },
         { label: 'Nachsehen: Ist der kindliche Kopf sichtbar?', token: 'kopf_sichtbar', time: 2, onlyFor: 'gyn' },
-        { label: 'Geburt vorbereiten (warme Tücher, 2 sterile Nabelklemmen, sterile Schere)', token: 'geburt_vorbereiten', needsMaterial: true, mat: ['Warme, trockene Tücher', '2 sterile Nabelklemmen', 'Sterile Schere', 'Einmalunterlagen'], time: 6, therapy: true, onlyFor: 'gyn' },
-        { label: 'Beim Mitpressen anleiten (Kopf auf die Brust, Kniekehlen greifen)', token: 'mitpressen', time: 4, therapy: true, onlyFor: 'gyn' },
-        { label: 'Kopf führen: Drehung abwarten, Schultern entwickeln', token: 'kopf_fuehren', time: 5, therapy: true, onlyFor: 'gyn' },
-        { label: 'Am Kopf des Kindes ziehen (Geburt beschleunigen)', token: 'kind_ziehen', time: 2, onlyFor: 'gyn' },
-        { label: 'Neugeborenes abtrocknen, warm einwickeln (Kopf bedecken)', token: 'nb_waerme', needsMaterial: true, mat: ['Warme, trockene Tücher', 'Mütze / Tuch für den Kopf'], time: 5, therapy: true, onlyFor: 'gyn' },
-        { label: 'Neugeborenes absaugen', token: 'nb_absaugen', time: 3, onlyFor: 'gyn' },
-        { label: 'APGAR erheben', token: 'apgar', time: 3, onlyFor: 'gyn' },
-        { label: 'Abnabeln (2 sterile Klemmen, dazwischen durchtrennen)', token: 'abnabeln', needsMaterial: true, mat: ['2 sterile Nabelklemmen', 'Sterile Schere'], time: 5, therapy: true, onlyFor: 'gyn',
+        { label: 'Geburt vorbereiten (warme Tücher, 2 sterile Nabelklemmen, sterile Schere)', token: 'geburt_vorbereiten', needsMaterial: true, mat: ['Warme, trockene Tücher', '2 sterile Nabelklemmen', 'Sterile Schere', 'Einmalunterlagen'], time: 6, therapy: true, onlyFor: 'gyn', fenster: true },
+        { label: 'Beim Mitpressen anleiten (Kopf auf die Brust, Kniekehlen greifen)', token: 'mitpressen', time: 4, therapy: true, onlyFor: 'gyn', fenster: true },
+        { label: 'Kopf führen: Drehung abwarten, Schultern entwickeln', token: 'kopf_fuehren', time: 5, therapy: true, onlyFor: 'gyn', fenster: true },
+        { label: 'Am Kopf des Kindes ziehen (Geburt beschleunigen)', token: 'kind_ziehen', time: 2, onlyFor: 'gyn', fenster: true },
+        { label: 'Neugeborenes abtrocknen, warm einwickeln (Kopf bedecken)', token: 'nb_waerme', needsMaterial: true, mat: ['Warme, trockene Tücher', 'Mütze / Tuch für den Kopf'], time: 5, therapy: true, onlyFor: 'gyn', fenster: true },
+        { label: 'Neugeborenes absaugen', token: 'nb_absaugen', time: 3, onlyFor: 'gyn', fenster: true },
+        { label: 'APGAR erheben', token: 'apgar', time: 3, onlyFor: 'gyn', fenster: true },
+        { label: 'Abnabeln (2 sterile Klemmen, dazwischen durchtrennen)', token: 'abnabeln', needsMaterial: true, mat: ['2 sterile Nabelklemmen', 'Sterile Schere'], time: 5, therapy: true, onlyFor: 'gyn', fenster: true,
           targets: [{ v: 'nah', l: '2–3 cm vom Nabel, Klemmen direkt nebeneinander' }, { v: 'richtig', l: '15–20 cm vom Nabel, Klemmen ca. 5 cm auseinander' }, { v: 'eine', l: 'Direkt am Nabel, nur eine Klemme' }] },
         { label: 'Blutung nach der Geburt kontrollieren', token: 'blutung_pp', time: 3, onlyFor: 'gyn' },
-        { label: 'Plazenta mitnehmen (Nachgeburt nicht abwarten)', token: 'plazenta', time: 3, therapy: true, onlyFor: 'gyn' }
+        { label: 'Plazenta mitnehmen (Nachgeburt nicht abwarten)', token: 'plazenta', time: 3, therapy: true, onlyFor: 'gyn', fenster: true }
     ],
     HANDOVER: [{ label: 'Übergabe nach SINNHAFT', token: 'handover_start' }]
 };
