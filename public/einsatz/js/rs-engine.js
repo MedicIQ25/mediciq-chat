@@ -228,7 +228,7 @@ const EQUIPMENT_REMOVE = {
         if (!p.o2Active) p.oxygenBoost = 0;
     },
     toggle_rtw: () => {
-        setSceneBackgroundImage(p.kindBild ? null : SCENE_BACKGROUNDS[p.activeCase.sceneCategory]);
+        setSceneBackgroundImage(p.kindBild && !p.figurAktiv ? null : SCENE_BACKGROUNDS[p.activeCase.sceneCategory]);
         hideLayer('layer-trage-rtw');
         if (!isMuted && currentAmbientSound) currentAmbientSound.play().catch(() => {});
     }
@@ -362,7 +362,7 @@ function finalizeAction(action, delegated = false) {
         case 'call_pol': text = 'Leitstelle: Polizei alarmiert und auf Anfahrt.'; p.polCalled = true; break;
         case 'toggle_rtw':
             p.inRTW = true;
-            setSceneBackgroundImage(p.kindBild ? null : RTW_BACKGROUND_FILE);
+            setSceneBackgroundImage(p.kindBild && !p.figurAktiv ? null : RTW_BACKGROUND_FILE);
             showLayer('layer-trage-rtw');
             if (currentAmbientSound && !currentAmbientSound.paused) currentAmbientSound.pause();
             text = 'Patient liegt jetzt im RTW – geschützte, warme Umgebung.';

@@ -17,13 +17,14 @@
 
 const RS_FIGUREN = {
     mann:         { dateien: [] },                                                 // bisheriges Bild
-    frau:         { dateien: ['patient-frau.webp'] },
+    // Frauen tragen die Hose der Schwangeren (die bisherige Männerhose ist an der Hüfte zu schmal)
+    frau:         { dateien: ['patient-frau.webp'], kleidung: { 'layer-hose': 'patient-schwangere-unten.webp' } },
     schwangere:   { dateien: ['patient-schwangere.webp', 'patient-frau.webp'],
                     // eigene Kleidung (aus der gelieferten Gesamtkleidung zugeschnitten), sonst die bisherige
                     kleidung: { 'layer-pullover': 'patient-schwangere-oben.webp', 'layer-hose': 'patient-schwangere-unten.webp' } },
-    seniorin:     { dateien: ['patient-seniorin.webp', 'patient-frau.webp'] },
+    seniorin:     { dateien: ['patient-seniorin.webp', 'patient-frau.webp'], kleidung: { 'layer-hose': 'patient-schwangere-unten.webp' } },
     senior:       { dateien: ['patient-senior.webp'] },
-    jugendliche:  { dateien: ['patient-frau.webp'], immerBekleidet: true },
+    jugendliche:  { dateien: ['patient-frau.webp'], immerBekleidet: true, kleidung: { 'layer-hose': 'patient-schwangere-unten.webp' } },
     // männliche Jugendliche: bisherige Männerfigur, aber erst wenn die neuen Kinderbilder da sind –
     // bis dahin zeigen sie wie bisher die Kinder-Illustration
     jugendlicher: { dateien: ['patient-base.webp'], erstWenn: 'kind-schulkind.webp', immerBekleidet: true },
@@ -100,8 +101,8 @@ function figurAnwenden(c) {
         p.figurAktiv = { name, datei, immerBekleidet: !!def.immerBekleidet, kind: !!def.kind };
         p.kindBild = !!def.kind;
         view?.classList.toggle('paed-mode', p.kindBild);
-        if (!p.kindBild) setSceneBackgroundImage(p.inRTW ? RTW_BACKGROUND_FILE : SCENE_BACKGROUNDS[fall.sceneCategory]);
-        else setSceneBackgroundImage(null);
+        // Die neuen Bilder sind freigestellt – auch Kinder stehen in der Szene (nur die alte Illustration hatte einen eigenen Hintergrund)
+        setSceneBackgroundImage(p.inRTW ? RTW_BACKGROUND_FILE : SCENE_BACKGROUNDS[fall.sceneCategory]);
         if (def.immerBekleidet) { showLayer('layer-pullover'); showLayer('layer-hose'); }
         // eigene Kleidung nur zur eigenen Figur (nicht, wenn ersatzweise die Frauenfigur gezeigt wird)
         if (def.kleidung && datei === def.dateien[0]) {

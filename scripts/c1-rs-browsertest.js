@@ -114,6 +114,15 @@ async function sauerstoff(page, geraet = 'maske', fluss = 10) {
     }, { geraet, fluss });
     await page.clock.runFor(4500);
 }
+// warten, bis die Figur (rs-figuren.js lädt sie nach) im Bild ist und geladen hat
+async function figurWarten(page, bild) {
+    for (let i = 0; i < 50; i++) {
+        const ok = await page.evaluate(b => { const el = document.getElementById('patient-body'); return el.getAttribute('src').endsWith(b) && el.complete && el.naturalWidth > 0; }, bild);
+        if (ok) return true;
+        await page.waitForTimeout(100);
+    }
+    return false;
+}
 async function grundcheck(page) {   // 4S und SAMPLER über ihre Fenster
     await page.evaluate(() => { showFourSModal(); closeFourSModal(); });
     for (const l of ['S', 'A', 'M', 'P']) {
@@ -194,7 +203,7 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
         let z = await zustand(page);
         pruefe(z.geburtTab, 'Geburt-Tab sichtbar');
         pruefe(z.gyn && z.gyn.geburt === 'kopf_sichtbar', 'Geburt läuft, Kopf sichtbar');
-        pruefe(z.bild.endsWith('patient-base.webp') && !z.paed, 'ohne Figurendatei: bisherige Erwachsenenfigur');
+        pruefe(await figurWarten(page, 'patient-schwangere.webp') && !(await zustand(page)).paed, 'Schwangerenfigur geladen');
         const knoepfe = await page.evaluate(() => { switchTab('GEBURT'); const n = document.querySelectorAll('#tab-content .action-btn').length; switchTab('ANAMNESE'); return n; });
         pruefe(knoepfe === 11, `Geburt-Tab mit 11 Maßnahmen (${knoepfe})`);
         await grundcheck(page);
@@ -343,14 +352,16 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
         // =========================== 6. Stichproben bisheriger Fälle ===========================
         console.log('Stichproben bisheriger Fälle');
         const stichproben = [
-            ['rs_krupp_01', 'patient-child.webp', true], ['rs_copd_01', 'patient-base.webp', false], ['rs_exsikkose_01', 'patient-base.webp', false],
-            ['rs_oedem_01', 'patient-base.webp', false], ['rs_acs_hwi_01', 'patient-base.webp', false], ['rs_hoden_01', 'patient-child.webp', true],
-            ['rs_verbruehung_kind', 'patient-child.webp', true], ['rs_sids_01', 'patient-child.webp', true]
+            // seit den gelieferten Bildern (13.12.2026) mit der passenden Figur
+            ['rs_krupp_01', 'kind-kleinkind.webp', true], ['rs_copd_01', 'patient-frau.webp', false], ['rs_exsikkose_01', 'patient-seniorin.webp', false],
+            ['rs_oedem_01', 'patient-senior.webp', false], ['rs_acs_hwi_01', 'patient-base.webp', false], ['rs_hoden_01', 'patient-base.webp', false],
+            ['rs_verbruehung_kind', 'kind-kleinkind.webp', true], ['rs_sids_01', 'kind-saeugling.webp', true]
         ];
         for (const [id, bild, paed] of stichproben) {
             page = await oeffne(ctx, `${BASIS}/einsatz/?fall=${id}`, konsole);
+            await figurWarten(page, bild);
             z = await zustand(page);
-            pruefe(z.bild.endsWith(bild) && z.paed === paed && !z.geburtTab, `${id}: Bild ${bild}, ohne Geburt-Tab`);
+            pruefe(z.bild.endsWith(bild) && z.paed === paed && !z.geburtTab, `${id}: Bild ${bild} (${z.bild}), ohne Geburt-Tab`);
             const sichtbar = await page.evaluate(() => ['ANAMNESE', 'X', 'C', 'D', 'E'].map(t => { switchTab(t); return document.getElementById('tab-content').innerText; }).join(' '));
             pruefe(!/Hebamme|Linksseitenlage|Tamponade|vaginal|Reizabschirmung|Vorlage/i.test(sichtbar), `${id}: keine Geburt-&-Gyn-Maßnahmen`);
             await grundcheck(page);
@@ -406,18 +417,20 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
         console.log(`  ${gleich}/${ids.length} Fälle gleich bewertet`);
 
         // =========================== 8. Figuren mit gelieferten Bildern ===========================
-        console.log('Figuren mit (simulierten) Bilddateien');
+        console.log('Figuren mit den gelieferten Bilddateien');
         const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-        const ersatz = fs.readFileSync(path.join(PUBLIC, 'einsatz', 'assets', 'patient-base.webp'));
-        await ctx2.route(FIGUR_404, r => r.fulfill({ status: 200, contentType: 'image/webp', body: ersatz }));
         for (const [id, bild, paed, bekleidet] of [['rs_copd_01', 'patient-frau.webp', false], ['rs_exsikkose_01', 'patient-seniorin.webp', false], ['rs_oedem_01', 'patient-senior.webp', false],
             ['rs_krupp_01', 'kind-kleinkind.webp', true], ['rs_sids_01', 'kind-saeugling.webp', true], ['rs_asthma_status_kind', 'kind-schulkind.webp', true],
             ['rs_hoden_01', 'patient-base.webp', false, true], ['rs_c2_jugend_01', 'patient-frau.webp', false, true], ['rs_gyn_01', 'patient-schwangere.webp', false], ['rs_acs_hwi_01', 'patient-base.webp', false]]) {
             const pg = await oeffne(ctx2, `${BASIS}/einsatz/?fall=${id}`, konsole);
             await pg.clock.runFor(1000);
-            await pg.waitForTimeout(300);
+            const geladen = await figurWarten(pg, bild);
             const f = await zustand(pg);
-            pruefe(f.bild.endsWith(bild) && f.paed === paed, `${id}: Figur ${bild} (${f.bild}, paed-mode ${f.paed})`);
+            pruefe(geladen && f.bild.endsWith(bild) && f.paed === paed, `${id}: Figur ${bild} geladen (${f.bild}, paed-mode ${f.paed})`);
+            // Frauenfiguren tragen die Hose der Schwangeren, alle anderen die bisherige
+            const hose = await pg.evaluate(() => document.getElementById('layer-hose').dataset.src);
+            const frauenHose = /patient-(frau|seniorin|schwangere)\.webp$/.test(bild);
+            if (!paed) pruefe(frauenHose ? hose === 'patient-schwangere-unten.webp' : hose === 'patient-hose.webp', `${id}: Hose ${hose}`);
             if (bekleidet) {
                 await tue(pg, 'entkleiden_oben');
                 const sichtbar = await pg.evaluate(() => !document.getElementById('layer-pullover').classList.contains('hidden') && !p.isDressedUpper);
@@ -434,6 +447,7 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
         fehler++; console.log('ABBRUCH ' + (e && e.stack || e));
     } finally {
         pruefe(!konsole.fehler.length, 'keine Konsolenfehler ' + JSON.stringify(konsole.fehler.slice(0, 10)));
+        pruefe(!konsole.erwartet404, `alle Figurenbilder vorhanden (${konsole.erwartet404} fehlen)`);
         console.log(`(${konsole.erwartet404} erwartete 404 für noch fehlende Figurenbilder, ${Math.round((Date.now() - t0) / 1000)} s)`);
         await browser.close();
         srv.close();
