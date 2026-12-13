@@ -15,19 +15,33 @@
 // Fälle mit eigenem Grundbild (baseImage, z.B. Amputation) behalten ihr Bild.
 // ==========================================================================================
 
+// Ebenen je Figur: Einige bisherige Ebenen sind Ausschnitte der alten Männerfigur (Blässe, Augen zu, Hämatom,
+// Frakturen) oder sitzen auf ihrem Mund (Lippen). Jede neue Figur bekommt eigene, aus Daniels Bildern abgeleitete
+// Dateien (Augen zu und Hämatom: eigene Gemini-Bilder; Blässe, Lippen, Frakturen: nur umgefärbt).
+// null = für diese Figur ausblenden (kein passendes Bild). Frauen tragen die Hose der Schwangeren (die
+// bisherige Männerhose ist an der Hüfte zu schmal), die Schwangere ihre eigene Kleidung.
+const FIGUR_EBENEN_IDS = ['layer-pullover', 'layer-hose', 'patient-blass', 'patient-augen-zu', 'patient-lips', 'patient-monokelheamatom',
+    'patient-fraktur-oberschenkel-rechts', 'patient-fraktur-unterarm-links', 'patient-fraktur-unterarm-rechts', 'patient-fraktur-unteschenkel-links'];
+const eigeneEbenen = (k, extra) => Object.assign({
+    'patient-blass': `patient-blass-${k}.webp`, 'patient-augen-zu': `patient-augen-zu-${k}.webp`, 'patient-lips': `patient-lips-${k}.webp`,
+    'patient-monokelheamatom': null,
+    'patient-fraktur-oberschenkel-rechts': `patient-fraktur-oberschenkel-rechts-${k}.webp`,
+    'patient-fraktur-unterarm-links': `patient-fraktur-unterarm-links-${k}.webp`,
+    'patient-fraktur-unterarm-rechts': `patient-fraktur-unterarm-rechts-${k}.webp`,
+    'patient-fraktur-unteschenkel-links': `patient-fraktur-unteschenkel-links-${k}.webp`
+}, extra || {});
+const FRAUEN_HOSE = { 'layer-hose': 'patient-schwangere-unten.webp' };
 const RS_FIGUREN = {
-    mann:         { dateien: [] },                                                 // bisheriges Bild
-    // Frauen tragen die Hose der Schwangeren (die bisherige Männerhose ist an der Hüfte zu schmal)
-    frau:         { dateien: ['patient-frau.webp'], kleidung: { 'layer-hose': 'patient-schwangere-unten.webp' } },
+    mann:         { dateien: ['patient-mann.webp'], ebenen: eigeneEbenen('mann', { 'patient-monokelheamatom': 'patient-monokelheamatom-mann.webp' }) },
+    frau:         { dateien: ['patient-frau.webp'], ebenen: eigeneEbenen('frau', Object.assign({ 'patient-monokelheamatom': 'patient-monokelheamatom-frau.webp' }, FRAUEN_HOSE)) },
     schwangere:   { dateien: ['patient-schwangere.webp', 'patient-frau.webp'],
-                    // eigene Kleidung (aus der gelieferten Gesamtkleidung zugeschnitten), sonst die bisherige
-                    kleidung: { 'layer-pullover': 'patient-schwangere-oben.webp', 'layer-hose': 'patient-schwangere-unten.webp' } },
-    seniorin:     { dateien: ['patient-seniorin.webp', 'patient-frau.webp'], kleidung: { 'layer-hose': 'patient-schwangere-unten.webp' } },
-    senior:       { dateien: ['patient-senior.webp'] },
-    jugendliche:  { dateien: ['patient-frau.webp'], immerBekleidet: true, kleidung: { 'layer-hose': 'patient-schwangere-unten.webp' } },
-    // männliche Jugendliche: bisherige Männerfigur, aber erst wenn die neuen Kinderbilder da sind –
-    // bis dahin zeigen sie wie bisher die Kinder-Illustration
-    jugendlicher: { dateien: ['patient-base.webp'], erstWenn: 'kind-schulkind.webp', immerBekleidet: true },
+                    ebenen: eigeneEbenen('schwangere', { 'layer-pullover': 'patient-schwangere-oben.webp', 'layer-hose': 'patient-schwangere-unten.webp' }) },
+    seniorin:     { dateien: ['patient-seniorin.webp', 'patient-frau.webp'], ebenen: eigeneEbenen('seniorin', FRAUEN_HOSE) },
+    senior:       { dateien: ['patient-senior.webp'], ebenen: eigeneEbenen('senior') },
+    jugendliche:  { dateien: ['patient-frau.webp'], immerBekleidet: true,
+                    ebenen: eigeneEbenen('frau', Object.assign({ 'patient-monokelheamatom': 'patient-monokelheamatom-frau.webp' }, FRAUEN_HOSE)) },
+    jugendlicher: { dateien: ['patient-mann.webp'], immerBekleidet: true,
+                    ebenen: eigeneEbenen('mann', { 'patient-monokelheamatom': 'patient-monokelheamatom-mann.webp' }) },
     saeugling:    { dateien: ['kind-saeugling.webp'], kind: true },
     kleinkind:    { dateien: ['kind-kleinkind.webp'], kind: true },
     schulkind:    { dateien: ['kind-schulkind.webp'], kind: true }
@@ -67,15 +81,16 @@ function figurErsteDatei(liste, fertig, i = 0) {
     figurDateiPruefen(liste[i], ok => ok ? fertig(liste[i]) : figurErsteDatei(liste, fertig, i + 1));
 }
 
-// Kleidungsebenen auf die bisherigen Bilder zurückstellen (vor jedem Fallstart). Die Ebenen laden
+// Figurabhängige Ebenen auf die bisherigen Bilder zurückstellen (vor jedem Fallstart). Die Ebenen laden
 // verzögert: data-src enthält den Dateinamen, src wird erst beim Einblenden gesetzt (ensureLayerSrc).
-const FIGUR_KLEIDUNG_STANDARD = {};
+const FIGUR_EBENEN_STANDARD = {};
 function figurZuruecksetzen() {
-    ['layer-pullover', 'layer-hose'].forEach(id => {
+    FIGUR_EBENEN_IDS.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        if (!(id in FIGUR_KLEIDUNG_STANDARD)) FIGUR_KLEIDUNG_STANDARD[id] = el.dataset.src || '';
-        if (FIGUR_KLEIDUNG_STANDARD[id]) figurKleidungSetzen(id, FIGUR_KLEIDUNG_STANDARD[id]);
+        if (!(id in FIGUR_EBENEN_STANDARD)) FIGUR_EBENEN_STANDARD[id] = el.dataset.src || '';
+        el.style.visibility = '';
+        if (FIGUR_EBENEN_STANDARD[id]) figurKleidungSetzen(id, FIGUR_EBENEN_STANDARD[id]);
     });
 }
 
@@ -104,11 +119,13 @@ function figurAnwenden(c) {
         // Die neuen Bilder sind freigestellt – auch Kinder stehen in der Szene (nur die alte Illustration hatte einen eigenen Hintergrund)
         setSceneBackgroundImage(p.inRTW ? RTW_BACKGROUND_FILE : SCENE_BACKGROUNDS[fall.sceneCategory]);
         if (def.immerBekleidet) { showLayer('layer-pullover'); showLayer('layer-hose'); }
-        // eigene Kleidung nur zur eigenen Figur (nicht, wenn ersatzweise die Frauenfigur gezeigt wird)
-        if (def.kleidung && datei === def.dateien[0]) {
-            Object.keys(def.kleidung).forEach(id => figurDateiPruefen(def.kleidung[id], ok => {
-                if (ok && p.activeCase === fall) figurKleidungSetzen(id, def.kleidung[id]);
-            }));
+        // eigene Ebenen nur zur eigenen Figur (nicht, wenn ersatzweise die Frauenfigur gezeigt wird)
+        if (def.ebenen && datei === def.dateien[0]) {
+            Object.keys(def.ebenen).forEach(id => {
+                const el = document.getElementById(id), d = def.ebenen[id];
+                if (!d) { if (el) el.style.visibility = 'hidden'; return; }
+                figurDateiPruefen(d, ok => { if (ok && p.activeCase === fall) figurKleidungSetzen(id, d); });
+            });
         }
     });
     if (def.erstWenn) figurDateiPruefen(def.erstWenn, ok => { if (ok) weiter(); });

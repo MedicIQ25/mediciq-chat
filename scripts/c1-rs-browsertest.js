@@ -354,7 +354,7 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
         const stichproben = [
             // seit den gelieferten Bildern (13.12.2026) mit der passenden Figur
             ['rs_krupp_01', 'kind-kleinkind.webp', true], ['rs_copd_01', 'patient-frau.webp', false], ['rs_exsikkose_01', 'patient-seniorin.webp', false],
-            ['rs_oedem_01', 'patient-senior.webp', false], ['rs_acs_hwi_01', 'patient-base.webp', false], ['rs_hoden_01', 'patient-base.webp', false],
+            ['rs_oedem_01', 'patient-senior.webp', false], ['rs_acs_hwi_01', 'patient-mann.webp', false], ['rs_hoden_01', 'patient-mann.webp', false],
             ['rs_verbruehung_kind', 'kind-kleinkind.webp', true], ['rs_sids_01', 'kind-saeugling.webp', true]
         ];
         for (const [id, bild, paed] of stichproben) {
@@ -421,7 +421,7 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
         const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
         for (const [id, bild, paed, bekleidet] of [['rs_copd_01', 'patient-frau.webp', false], ['rs_exsikkose_01', 'patient-seniorin.webp', false], ['rs_oedem_01', 'patient-senior.webp', false],
             ['rs_krupp_01', 'kind-kleinkind.webp', true], ['rs_sids_01', 'kind-saeugling.webp', true], ['rs_asthma_status_kind', 'kind-schulkind.webp', true],
-            ['rs_hoden_01', 'patient-base.webp', false, true], ['rs_c2_jugend_01', 'patient-frau.webp', false, true], ['rs_gyn_01', 'patient-schwangere.webp', false], ['rs_acs_hwi_01', 'patient-base.webp', false]]) {
+            ['rs_hoden_01', 'patient-mann.webp', false, true], ['rs_c2_jugend_01', 'patient-frau.webp', false, true], ['rs_gyn_01', 'patient-schwangere.webp', false], ['rs_acs_hwi_01', 'patient-mann.webp', false], ['rs_sbb_01', 'patient-frau.webp', false]]) {
             const pg = await oeffne(ctx2, `${BASIS}/einsatz/?fall=${id}`, konsole);
             await pg.clock.runFor(1000);
             const geladen = await figurWarten(pg, bild);
@@ -431,6 +431,26 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
             const hose = await pg.evaluate(() => document.getElementById('layer-hose').dataset.src);
             const frauenHose = /patient-(frau|seniorin|schwangere)\.webp$/.test(bild);
             if (!paed) pruefe(frauenHose ? hose === 'patient-schwangere-unten.webp' : hose === 'patient-hose.webp', `${id}: Hose ${hose}`);
+            // eigene Ebenen je Figur (Blässe, Augen zu, Lippen, Frakturen); Hämatom nur bei Mann und Frau, sonst ausgeblendet
+            if (!paed) {
+                const k = bild.replace(/^patient-|\.webp$/g, '');
+                // die Ebenen werden nach der Dateiprüfung gesetzt – kurz warten
+                for (let i = 0; i < 50 && !(await pg.evaluate(k => document.getElementById('patient-augen-zu').dataset.src === `patient-augen-zu-${k}.webp`, k)); i++) await pg.waitForTimeout(100);
+                const eb = await pg.evaluate(() => Object.fromEntries(['patient-blass', 'patient-augen-zu', 'patient-lips', 'patient-monokelheamatom', 'patient-fraktur-oberschenkel-rechts', 'patient-fraktur-unterarm-links', 'patient-fraktur-unterarm-rechts', 'patient-fraktur-unteschenkel-links']
+                    .map(i => { const el = document.getElementById(i); return [i, { src: el.dataset.src, aus: el.style.visibility === 'hidden' }]; })));
+                for (const [i, e] of Object.entries(eb)) {
+                    if (i === 'patient-monokelheamatom' && !['mann', 'frau'].includes(k)) pruefe(e.aus, `${id}: Hämatom bei ${k} nicht ausgeblendet`);
+                    else pruefe(!e.aus && e.src === `${i}-${k}.webp`, `${id}: Ebene ${i} = ${e.src}${e.aus ? ' (aus)' : ''} statt eigener Datei für ${k}`);
+                }
+                // die Dateien laden wirklich
+                const fehlt = await pg.evaluate(async files => { const r = []; for (const d of files) { const ok = await new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = asset(d); }); if (!ok) r.push(d); } return r; }, Object.values(eb).map(e => e.src).filter(Boolean));
+                pruefe(!fehlt.length, `${id}: Ebenen-Dateien fehlen ${fehlt.join(', ')}`);
+            }
+            if (id === 'rs_sbb_01') {
+                await pg.evaluate(() => document.getElementById('patient-monokelheamatom').classList.remove('hidden'));
+                await pg.waitForTimeout(200);
+                pruefe(await pg.evaluate(() => /patient-monokelheamatom-frau\.webp$/.test(document.getElementById('patient-monokelheamatom').getAttribute('src') || '')), 'rs_sbb_01: Hämatom der Frau geladen');
+            }
             if (bekleidet) {
                 await tue(pg, 'entkleiden_oben');
                 const sichtbar = await pg.evaluate(() => !document.getElementById('layer-pullover').classList.contains('hidden') && !p.isDressedUpper);
