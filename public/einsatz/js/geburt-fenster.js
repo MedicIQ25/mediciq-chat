@@ -24,8 +24,8 @@
 
 // ------------------------------------------------------------------ Quellen und Landesregeln
 const Q = {
-    bpr6: 'SAA/BPR 2025 der 6 Länder (BW, BB, MV, NRW, SN, ST): BPR Geburtsbegleitung (S. 126–127) und Erstversorgung Neugeborener (S. 89)',
-    berlin: 'SOP Berlin: SOP A 16 Geburtshilfliche Maßnahmen (Freigabe ÄLRD 24.10.2025)',
+    bpr6: 'SAA/BPR 2025 der 6 Länder (BW, BB, MV, NRW, SN, ST): BPR Geburtsbegleitung (S. 127–128) und Erstversorgung Neugeborener (S. 89–90)',
+    berlin: 'SOP Berlin: SOP V 37 Einsetzende Geburt und SOP A 16 Geburtshilfliche Maßnahmen (Freigabe ÄLRD 24.10.2025)',
     sh: 'Algorithmen Schleswig-Holstein 9.0.1 (Stand 14.02.2023): Algorithmus 34 Einsetzende Geburt – Geburt vor Ort',
     bremen: 'Bremer Fibel 2024: Einsetzende Geburt',
     th: 'Verfahrensanweisungen für den Thüringer Rettungsdienst 2025/26: Neugeborenenversorgung (S. 42)',
@@ -59,7 +59,7 @@ const LAENDER = {
     'Hessen': nachBpr('Hessen', null, 'Hessen regelt nur die Neugeborenenversorgung („Trocknen – wenn möglich verzögertes Abnabeln“) – für die Geburt selbst gelten die BPR der 6 Länder.'),
     'Berlin': {
         name: 'Berlin', quelle: Q.berlin,
-        lage: ['bequem'], lageText: 'Lagerung in bequemer Position nach Wunsch der Gebärenden',
+        lage: ['bequem', 'links'], lageText: 'bequeme Position nach Wunsch der Gebärenden, Linksseitenlage (SOP V 37)',
         kopf: 'dammschutz', kopfText: 'Dammschutz mit der 1. Hand, Kopf mit der 2. Hand vorsichtig bremsen',
         nabelPruefen: true,
         schulter: 'abwarten', schulterText: 'warten, bis die vordere Schulter bis zur Oberarmmitte geboren ist, dann den Kopf ohne Zug steil nach oben anheben (hintere Schulter)',
@@ -92,7 +92,7 @@ const LAENDER = {
         lage: ['bequem', 'links'], lageText: 'bequeme, situationsgerechte Lagerung (Vena-cava-Kompression beachten)',
         abnabelCm: ['10'], klemmen: null,
         abnabelText: 'bei ausreichender Atmung frühestens nach 1 Minute abklemmen, ca. 10 cm vom Kind',
-        iv: false, fritsch: false
+        iv: true, fritsch: false // TH S. 41: i.V.-Zugang und Infusion bei bevorstehender Geburt
     }, 'Thüringen regelt die Neugeborenenversorgung selbst – für die Geburt des Kindes gelten die BPR der 6 Länder.'),
     'Rheinland-Pfalz': {
         name: 'Rheinland-Pfalz', quelle: Q.rlp,
@@ -734,7 +734,8 @@ function aktion(a) {
     } else if (a === 'oxytocin') {
         z.m.oxytocin = true;
         log(istRs() ? 'Du informierst den Notarzt über die Blutung – Medikamente gibt der Notarzt.'
-            : opt.land === 'Bayern' ? 'In Bayern darf der Notfallsanitäter Oxytocin 3 IE i.v. geben (nach der Geburt des Kindes) – über die Medikamente; sonst gibt es der Notarzt.'
+            : opt.land === 'Bayern' ? 'In Bayern darf der Notfallsanitäter Oxytocin 3 IE i.v. bei kritischer postpartaler Blutung geben – über die Medikamente; sonst gibt es der Notarzt.'
+            : opt.land === 'Berlin' ? 'In Berlin gibt Oxytocin 5 IE i.v. bei schwerer postpartaler Blutung der Notarzt (SOP V 37). Notfallsanitäter: Tranexamsäure 1.000 mg als Kurzinfusion (SOP V 18) – über die Medikamente.'
             : 'Oxytocin 3–5 IE i.v. gibt der Notarzt (BPR: aktive Leitung der Nachgeburtsperiode).', 'info');
     } else if (a === 'fritsch') {
         z.m.fritsch = true;
@@ -901,7 +902,7 @@ function abnabelnEintragen() {
     log(`Abgenabelt nach ${mmss(s)}: erste Klemme ${cmText} vom Nabel, zweite ca. ${e.kl} cm weiter, dazwischen durchtrennt. Klemme am Kind auf Nachblutung kontrolliert.`, 'ok');
     if (!vital) log('Das Kind atmete noch nicht ausreichend – sofortiges Abnabeln ist hier richtig (nicht atmende Neugeborene werden sofort abgenabelt).', 'info');
     else if (s < 50) {
-        fehler('abnabeln_frueh', `C-Fehler: Zu früh abgenabelt (nach ${Math.round(s)} s) – vitale Neugeborene frühestens nach etwa 1 Minute.`, 10, 'C');
+        fehler('abnabeln_frueh', `C-Fehler: Zu früh abgenabelt (nach ${Math.round(s)} s) – vitale Neugeborene erst nach etwa 1 Minute.`, 10, 'C');
         log('Zu früh: Ein vitales Neugeborenes wird erst nach etwa 1 Minute abgenabelt.', 'fehler');
     }
     const regelText = `${regel.name}: ${regel.abnabelText}`;
@@ -1079,6 +1080,7 @@ function stoppeTakt() { if (takt) clearInterval(takt); takt = null; }
 function ergebnis() {
     const n = z.nb, m = z.m;
     if (n.trocken !== null && n.warm !== null) z.schritte.add('nb_warm');
+    if (z.prep.iv) z.schritte.add('iv'); // im Fenster gelegter Zugang zählt auch im Einsatz
     if (z.kindGeboren) {
         if (n.warm === null) n.kalt = true;
         if (!n.apgar[5] && n.apgar[1]) hinweis('apgar_5', 'APGAR nach 5 und 10 Minuten wiederholen.');
