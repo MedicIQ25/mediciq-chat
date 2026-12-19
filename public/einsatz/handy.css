@@ -1,0 +1,151 @@
+/* =========================================================================
+   C5 Etappe 5: RS-Simulator am Handy – wie der NotSan-Simulator
+   (Daniels Wahl 18.12.2026: F1–F3 jeweils a, F5 a „erst NotSan, dann RS angleichen“)
+   Gilt NUR unter 740 px Breite – ab 740 px greift keine Regel dieser Datei,
+   PC und Tablet sehen genau aus wie vorher (Ausnahme: der Hinweis „hochkant halten“
+   für Handys quer, siehe unten – greift nur bei Fingerbedienung und unter 500 px Höhe).
+   Die alte Stapel-Ansicht aus style.css (max-width 800px, Seite scrollt) bleibt für 740–800 px.
+
+   Aufbau am Handy (js/handy.js baut die Reiterleiste und schaltet data-ansicht):
+     oben fest   Monitor mit Kurven und allen Vitalwerten
+     Mitte       je nach Reiter Patient / Maßnahmen / Akte
+     unten       Streifen mit dem letzten Akteneintrag + Reiterleiste
+                 (Patient · Maßnahmen · Akte · Übergabe)
+   Alle Fenster kommen als Blatt von unten über die ganze Breite.
+   ========================================================================= */
+#handy-nav, #handy-letzter, #handy-quer { display: none; }
+
+@media (max-width: 739px) {
+    /* Die Stapel-Ansicht aus style.css (Seite scrollt) am Handy aufheben: hier scrollt nur der jeweilige Bereich */
+    html, body { height: 100%; overflow: hidden !important; }
+    #app-container { height: 100vh !important; height: 100dvh !important; min-height: 0 !important; }
+
+    /* ---------- Startbildschirm ---------- */
+    #setup-area { flex: 1 1 auto; height: 100% !important; min-height: 0 !important; overflow-y: auto; justify-content: flex-start; gap: 18px; padding: 14px 12px calc(18px + env(safe-area-inset-bottom)); box-sizing: border-box; overscroll-behavior: contain; }
+    .setup-row { flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+    .setup-row select { flex: 1 1 100%; min-height: 48px; font-size: 16px; }
+    .setup-row .start-btn { flex: 1 1 100%; min-height: 52px; font-size: 1.05rem; }
+    .setup-info { padding: 16px 14px !important; max-width: 100% !important; box-sizing: border-box; }
+    .setup-info h3 { font-size: 1.05rem; }
+    .desc-grid { grid-template-columns: 1fr !important; gap: 8px !important; }
+
+    /* ---------- Einsatz: eine Spalte ---------- */
+    #sim-interface { height: 100% !important; overflow: hidden !important; padding: 6px 6px 0 !important; gap: 6px !important; box-sizing: border-box; }
+    #top-display, #action-console { display: contents !important; }
+    #monitor-view { order: 1; flex: none !important; height: 172px !important; border-radius: 14px !important; position: relative; }
+    #patient-view { order: 2; flex: 1 1 auto !important; height: auto !important; min-height: 0 !important; border-radius: 14px !important; }
+    #findings-summary { order: 3; flex: 1 1 auto !important; height: auto !important; min-height: 0 !important; border-radius: 14px !important; }
+    #control-area { order: 4; flex: 1 1 auto !important; min-height: 0 !important; border-radius: 14px !important; }
+    #handy-letzter { order: 5; }
+    #handy-nav { order: 6; }
+
+    #sim-interface[data-ansicht="patient"] #findings-summary,
+    #sim-interface[data-ansicht="patient"] #control-area,
+    #sim-interface[data-ansicht="massnahmen"] #patient-view,
+    #sim-interface[data-ansicht="massnahmen"] #findings-summary,
+    #sim-interface[data-ansicht="akte"] #patient-view,
+    #sim-interface[data-ansicht="akte"] #control-area { display: none !important; }
+    #sim-interface[data-ansicht="akte"] #handy-letzter { display: none !important; }
+
+    /* Monitor kompakt: Kurven oben, alle Werte in zwei Reihen */
+    #ekgCanvas { flex: 1 1 0 !important; height: auto !important; min-height: 0; }
+    #progress-container { position: absolute !important; top: 6px; left: 3%; width: 94% !important; margin: 0 !important; z-index: 3; }
+    #rhythm-timer-bar { min-height: 0 !important; padding: 0 4px !important; font-size: 0.72rem; gap: 2px 10px !important; }
+    #rhythm-timer-bar:not(:has(#cpr-timer:not(:empty), #rhythm-timer:not(:empty), #hdm-quality-panel:not(.hidden))) { display: none !important; }
+    .vital-values { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 4px !important; padding: 4px 6px 6px !important; }
+    .v-box { padding: 3px 6px !important; border-radius: 8px !important; font-size: 0.66rem !important; line-height: 1.15; min-width: 0; overflow: hidden; white-space: nowrap; }
+    .v-box span { font-size: 1.02rem !important; line-height: 1.15; }
+    .v-box small { display: none; }
+
+    /* Akte */
+    .summary-header { padding: 10px 12px !important; font-size: 0.95rem !important; flex-wrap: wrap; }
+    #btn-mute { min-width: 40px; min-height: 36px; }
+    #summary-content { padding: 8px !important; font-size: 0.88rem !important; overscroll-behavior: contain; }
+
+    /* Maßnahmen: xABCDE-Reihe zum Wischen, Knöpfe zweispaltig */
+    #nav-tabs { position: static !important; overflow-x: auto; gap: 4px !important; padding: 6px !important; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    #nav-tabs::-webkit-scrollbar { display: none; }
+    #nav-tabs button { flex: none !important; min-width: 44px; height: 40px; padding: 0 12px !important; font-size: 0.92rem !important; white-space: nowrap; }
+    #tab-content { padding: 8px !important; overscroll-behavior: contain; }
+    .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: minmax(52px, auto) !important; gap: 6px !important; }
+    .action-btn { font-size: 0.86rem !important; padding: 10px 6px !important; }
+    .action-btn:hover { transform: none; }
+    /* Gesperrte Knöpfe erklären sich am PC per Maus-Hinweis (title) – den gibt es am Finger nicht */
+    #control-area button:disabled[title]:not([title=""])::after {
+        content: attr(title); display: block; margin-top: 3px; font-size: 0.68rem; font-weight: 400; line-height: 1.25; opacity: 0.85; white-space: normal;
+    }
+
+    /* Reanimation */
+    #arrest-hud { border-radius: 14px !important; align-items: flex-start !important; padding: 8px; box-sizing: border-box; }
+    .arrest-content { padding: 14px 12px !important; width: 100%; box-sizing: border-box; }
+    .arrest-content h2 { font-size: 1.02rem; margin: 0; }
+    .cpr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
+    #btn-shock { grid-column: span 2 !important; }
+    .delegate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+    /* Übergabe */
+    .handover-card { padding: 12px !important; }
+    .handover-select-block { padding: 12px !important; }
+
+    /* Letzter Akteneintrag als Streifen über der Reiterleiste (Tippen öffnet die Akte) */
+    #handy-letzter {
+        flex: none; margin: 0; padding: 7px 10px; border-radius: 12px; cursor: pointer;
+        background: rgba(23, 146, 153, 0.14); border: 1px solid rgba(23, 146, 153, 0.55);
+        color: var(--text-main, #e2e8f0); font-size: 0.82rem; line-height: 1.35;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    #handy-letzter:empty { display: none; }
+
+    /* Reiterleiste unten */
+    #handy-nav {
+        display: grid; grid-template-columns: repeat(4, 1fr); flex: none;
+        margin: 0 -6px; padding: 4px 4px calc(6px + env(safe-area-inset-bottom));
+        background: #181d21; border-top: 1px solid var(--glass-border);
+    }
+    #handy-nav button {
+        position: relative; display: grid; justify-items: center; gap: 1px; min-height: 48px;
+        background: none; border: 0; color: var(--text-muted); font: 700 0.7rem/1.2 inherit; cursor: pointer; padding: 4px 0;
+        -webkit-tap-highlight-color: transparent;
+    }
+    #handy-nav button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #handy-nav button[aria-current="page"] { color: var(--accent); }
+    #handy-nav .zahl { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; background: #e67e22; color: #fff; font-size: 0.62rem; line-height: 16px; }
+    #handy-nav .zahl:empty { display: none; }
+
+    /* ---------- Fenster: als Blatt von unten über die ganze Breite ---------- */
+    [id$="-modal"]:not(.hidden) { align-items: flex-end !important; justify-content: center !important; }
+    .modal-inner, .eval-content {
+        width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
+        max-height: calc(100dvh - 10px) !important; overflow-y: auto; overscroll-behavior: contain;
+        border-radius: 20px 20px 0 0 !important; padding: 18px 14px calc(16px + env(safe-area-inset-bottom)) !important;
+        background: #1a202c !important; /* deckend: ohne Unschärfe schiene sonst der Einsatz durch */
+    }
+    .eval-content { padding-bottom: 0 !important; overflow: hidden; }
+    .modal-inner button, .eval-content button { min-height: 44px; }
+    /* Untersuchungs-Fenster (Pupillen, GCS, SAMPLER, 4S, 12-Kanal …): erste Ebene wie ein Blatt */
+    [id$="-modal"] > div:not(.modal-overlay):not(.modal-inner):not(.eval-content) {
+        width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
+        max-height: calc(100dvh - 10px) !important; overflow-y: auto; overscroll-behavior: contain;
+        border-radius: 20px 20px 0 0 !important; padding: 18px 14px calc(16px + env(safe-area-inset-bottom)) !important;
+    }
+    .tool-option, .tool-cancel, .tool-submit, .tool-close, .sampler-btn { min-height: 44px; }
+    /* SAMPLER-Gespräch: Blatt scrollt als Ganzes, der Chat bleibt oben stehen – Antwort immer im Blick */
+    #sampler-modal > div { height: auto !important; }
+    #sampler-chat { flex: none !important; height: 30dvh; min-height: 140px; position: sticky; top: -18px; z-index: 2; box-shadow: 0 8px 14px -6px rgba(0,0,0,.6); }
+    /* 12-Kanal: Bild in Lesegröße, seitlich wischen */
+    #ekg-image-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #ekg-image-display { width: 980px !important; max-width: none !important; max-height: none !important; }
+    #eyes-container { overflow: hidden; }
+    /* Unschärfe kostet am Handy bei jedem Monitorbild Rechenzeit – abdunkeln reicht */
+    #app-container *, [id$="-modal"], .modal-overlay, #gf-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+
+/* Handy quer (F3 a): Hinweis statt gequetschter Ansicht – der Einsatz ruht nicht, er läuft weiter */
+@media (orientation: landscape) and (max-height: 499px) and (pointer: coarse) {
+    #handy-quer {
+        display: flex; position: fixed; inset: 0; z-index: 2147483000; align-items: center; justify-content: center;
+        flex-direction: column; gap: 10px; text-align: center; padding: 24px;
+        background: var(--bg-anthrazit, #1e2327); color: #fff; font-size: 1.05rem;
+    }
+    #handy-quer svg { width: 56px; height: 56px; fill: none; stroke: var(--accent, #179299); stroke-width: 1.6; }
+}

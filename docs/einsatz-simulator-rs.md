@@ -17,6 +17,11 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
 |---|---|
 | `public/einsatz/index.html` | Seite: Patient, Monitor, Patientenakte, Maßnahmen-Tabs, Untersuchungsfenster |
 | `public/einsatz/style.css` | Optik (wie NotSan) plus Smartphone-Layout |
+| `public/einsatz/handy.css` | Handy-Ansicht unter 740 px (C5, Dez. 2026): Monitor oben fest, Reiter unten, Fenster als Blatt von unten, quer „Bitte hochkant halten“ |
+| `public/einsatz/js/handy.js` | Reiter unten (Patient · Maßnahmen · Akte · Übergabe), Streifen mit dem letzten Akteneintrag, Zähler ungelesener Einträge |
+| `public/einsatz/js/ton.js` | Töne am iPhone/iPad: Lautstärken werden eingehalten, Monitorton auch bei Lautlos-Schalter (`?ton=ios` stellt das am PC nach) |
+| `public/einsatz/js/geburt-fenster.js` | Geburtsfenster (gemeinsames Modul mit NotSan, dort `js/geburt-fenster.js`) |
+| `webflow/fallbeispiele-simulator.html` | Kopie des Code-Embeds auf der Webflow-Seite `/fallbeispiele` |
 | `public/einsatz/js/rs-actions.js` | **Maßnahmenkatalog** (nur RS-Kompetenz) und Konstanten |
 | `public/einsatz/js/rs-cases.js` | **89 Fälle** (Internistisch 20, Neurologisch 20, Trauma 25, Pädiatrie 20, Geburt & Gyn 4) |
 | `public/einsatz/js/rs-engine.js` | Ablauf, Vitalwerte-Verlauf, Notarzt, AED-Reanimation, Bewertung, SINNHAFT |
@@ -40,6 +45,8 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
 - **Reanimation:** mit AED (Pads kleben, Analyse, Schock nur wenn empfohlen), Herzdruckmassage
   und Beatmung selbst oder durch den Helfer; bei Kindern Hinweis auf 5 initiale Beatmungen/15:2.
 - **Pädiatrie** als eigene Kategorie.
+- **Automatische Pause** (C5): Anruf, App-Wechsel oder Sperrbildschirm halten den Einsatz an – Uhr,
+  Notarzt-Anfahrt, RR-Abstand, REA- und Geburtszeiten laufen erst weiter, wenn die Seite wieder sichtbar ist.
 - **Geburt & Gyn** als eigene Kategorie mit eigenem Tab „🤱 Geburt“ (Notgeburt, Eklampsie, Blutung in der
   Spätschwangerschaft, Vena-cava-Kompressionssyndrom). Die Maßnahmen dieses Themas (`onlyFor: 'gyn'`) erscheinen
   in den übrigen Fällen nicht und werden dort nicht gewertet.
@@ -50,23 +57,12 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
 ## Einbau in Webflow
 
 1. Branch mergen und von Netlify deployen lassen.
-2. Auf der Webflow-Seite `/fallbeispiele` (RS) den Code des bisherigen Code-Embeds durch diesen
-   Code ersetzen und die Seite veröffentlichen:
-
-```html
-<div class="mq-rs-frame" style="background-color:#1e2327; width:100%; height:100dvh; display:flex; overflow:hidden;">
-  <iframe id="mq-rs-iframe" src="https://ornate-chimera-b77016.netlify.app/einsatz/"
-          title="medicIQ Einsatz-Simulator Rettungssanitäter" allow="autoplay"
-          style="width:100%; height:100%; border:none; background-color:#1e2327;"></iframe>
-</div>
-<style>
-  /* Nur dieses Embed und sein Container - NICHT global .w-embed: Kopf- und Fußleiste sind ebenfalls
-     Code-Embeds und würden sonst bildschirmhoch über dem Simulator liegen. */
-  .w-embed:has(> .mq-rs-frame) { height: 100dvh !important; }
-  .w-container:has(.mq-rs-frame) { max-width: none !important; width: 100% !important; padding: 0 !important; }
-</style>
-<script src="https://ornate-chimera-b77016.netlify.app/einsatz/rs-result-handler.js"></script>
-```
+2. Auf der Webflow-Seite `/fallbeispiele` (RS) den Code des Code-Embeds mit dem iFrame `mq-rs-iframe` durch den
+   Inhalt von `webflow/fallbeispiele-simulator.html` ersetzen und die Seite veröffentlichen. Das Embed dahinter
+   („Jetzt üben“, setzt `?fall=`) bleibt unverändert.
+   Am Handy (unter 740 px) füllt der Simulator genau den Platz zwischen Kopfleiste und unterem Rand bzw.
+   Testzugang-Leiste; Fußbereich und Cookie-Knopf sind auf dieser Seite am Handy ausgeblendet, die Seite
+   selbst rollt nicht. Ab 740 px bleibt alles wie vorher.
 
 3. `rs-result-handler.js` akzeptiert Ergebnisse von `https://ornate-chimera-b77016.netlify.app`
    und aus jedem eingebetteten `/einsatz/`-iFrame der Seite.

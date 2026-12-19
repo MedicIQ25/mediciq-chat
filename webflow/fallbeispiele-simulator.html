@@ -1,0 +1,70 @@
+<div class="mq-rs-frame" style="background-color:#1e2327; width:100%; height:100dvh; display:flex; overflow:hidden;">
+  <!-- Code-Embed des RS-Simulators auf der Webflow-Seite /fallbeispiele (Kopie aus dem Repo mediciq-chat,
+       webflow/fallbeispiele-simulator.html). Das zweite Embed dahinter („Jetzt üben“, setzt ?fall=) bleibt
+       eigenständig und unverändert.
+       Seit C5 Etappe 5 (Dez. 2026) hat der Simulator eine eigene Handy-Ansicht unter 740 px Breite. -->
+  <iframe id="mq-rs-iframe" src="https://ornate-chimera-b77016.netlify.app/einsatz/"
+          title="medicIQ Einsatz-Simulator Rettungssanitäter" allow="autoplay"
+          style="width:100%; height:100%; border:none; background-color:#1e2327;"></iframe>
+</div>
+<style>
+  /* Nur dieses Embed und sein Container - NICHT global .w-embed: Kopf- und Fußleiste sind ebenfalls
+     Code-Embeds und würden sonst bildschirmhoch über dem Simulator liegen. */
+  .w-embed:has(> .mq-rs-frame) { height: 100dvh !important; }
+  .w-container:has(.mq-rs-frame) { max-width: none !important; width: 100% !important; padding: 0 !important; }
+
+  /* ============ Handy ============
+     Unter 740 px Breite (Handys hochkant) und bei Handys quer (unter 500 px Höhe mit Fingerbedienung)
+     füllt der Simulator genau den Platz unter der Kopfleiste - sonst lägen seine Reiter unten außerhalb
+     des Bildschirms. --mq-sim-kopf misst das Skript unten (Höhe über dem Simulator), --mq-sim-fuss die
+     Testzugang-Leiste, die unten am Bildschirm klebt (sonst verdeckt sie die Reiter des Simulators).
+     Ab 740 px (Tablet, Laptop, PC) bleibt alles wie bisher. */
+  @media (max-width: 739px), (max-height: 499px) and (pointer: coarse) {
+    .w-embed:has(> .mq-rs-frame) { height: auto !important; }
+    .mq-rs-frame {
+      height: calc(100dvh - var(--mq-sim-kopf, 78px) - var(--mq-sim-fuss, 0px)) !important;
+      min-height: 0 !important;
+    }
+  }
+  /* Hochkant rollt die Seite selbst nicht: Sonst würde beim Wischen im Simulator die ganze Seite
+     mitrutschen (Kopfleiste weg, Fußleiste rein). Darum ist die Fußleiste auf dieser Seite am Handy
+     ausgeblendet - Kopfleiste + Simulator füllen genau den Bildschirm, es gibt nichts zu rollen.
+     Die schwebende Schaltfläche „Cookie-Einstellungen“ (unten links) läge genau auf dem Reiter
+     „Patient“ - sie ist auf allen anderen Seiten weiter da.
+     Weil die Seite nicht rollt, rollt das offene Menü (☰) selbst - sonst wären bei aufgeklappten
+     „Module“ die Punkte darunter bis „Logout“ nicht erreichbar. */
+  @media (max-width: 739px) {
+    html, body { height: 100% !important; overflow: hidden !important; overscroll-behavior: none; }
+    body.mqtl-an { padding-bottom: 0 !important; }
+    .footer-subscribe-2, #cc-reopen { display: none !important; }
+    .mqs-menu { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  }
+</style>
+<script>
+  /* Misst, wie viel Platz über dem Simulator liegt (Kopfleiste, ggf. Hinweisleisten) und wie hoch die
+     Testzugang-Leiste unten ist, damit der Simulator am Handy genau dazwischen passt. Nachgemessen bei
+     Größenänderung und jede Sekunde (Leisten können nachträglich erscheinen oder weggeklickt werden).
+     Am PC/Tablet passiert nichts. */
+  (function () {
+    var rahmen = document.querySelector('.mq-rs-frame');
+    if (!rahmen || !window.matchMedia) return;
+    var handy = window.matchMedia('(max-width: 739px), (max-height: 499px) and (pointer: coarse)');
+    var zuletzt = '';
+    function messen() {
+      if (!handy.matches) return;
+      var oben = Math.max(0, Math.round(rahmen.getBoundingClientRect().top + (window.scrollY || 0)));
+      var leiste = document.querySelector('.mqtl');
+      var unten = leiste ? Math.round(leiste.offsetHeight) : 0;
+      if (oben + '/' + unten !== zuletzt) {
+        zuletzt = oben + '/' + unten;
+        document.documentElement.style.setProperty('--mq-sim-kopf', oben + 'px');
+        document.documentElement.style.setProperty('--mq-sim-fuss', unten + 'px');
+      }
+    }
+    messen();
+    window.addEventListener('load', messen);
+    window.addEventListener('resize', messen);
+    setInterval(messen, 1000);
+  })();
+</script>
+<script src="https://ornate-chimera-b77016.netlify.app/einsatz/rs-result-handler.js"></script>

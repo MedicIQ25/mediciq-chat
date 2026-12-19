@@ -206,7 +206,7 @@ function ton(name) {
     if (opt.stumm && opt.stumm()) return;
     try {
         if (tonAktiv) tonAktiv.pause();
-        tonAktiv = new Audio(opt.toene[name]);
+        tonAktiv = window.simAudio ? window.simAudio('geburt', opt.toene[name]) : new Audio(opt.toene[name]);   // C5: iPhone, siehe js/ton.js
         tonAktiv.volume = 0.85;
         const pr = tonAktiv.play();
         if (pr && pr.catch) pr.catch(() => {});
@@ -247,6 +247,8 @@ const STIL = `
 .gf-btn.gf-erledigt{border-color:var(--ekg-green,#2ecc71);background:rgba(46,204,113,.12)}
 .gf-btn.gf-gewaehlt{border-color:var(--accent,#179299);background:rgba(23,146,153,.55);font-weight:700;box-shadow:0 0 0 2px rgba(23,146,153,.35) inset}
 .gf-btn.gf-halten{border-style:dashed}
+/* C5: Halten mit dem Finger – sonst bricht der Browser beim kleinsten Verrutschen ab (Wischen, Lupe, Textauswahl) */
+.gf-btn.gf-halten{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .gf-btn.gf-gedrueckt{background:rgba(23,146,153,.45);border-color:var(--accent,#179299);border-style:solid}
 .gf-btn.gf-haupt{background:var(--accent,#179299);border-color:var(--accent,#179299);color:#000;font-weight:700;text-align:center}
 .gf-btn.gf-leise{background:transparent}
@@ -303,6 +305,7 @@ function aufbauen() {
     ov.addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && ev.target.dataset && ev.target.dataset.halten) { ev.preventDefault(); if (!ev.repeat) setzeHalten(ev.target.dataset.halten); } });
     ov.addEventListener('keyup', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && ev.target.dataset && ev.target.dataset.halten) setzeHalten(null); });
     ov.addEventListener('click', klick);
+    ov.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('[data-halten]')) ev.preventDefault(); });   // langes Drücken am Handy
     document.getElementById('gf-quelle').textContent = `Maßstab: ${regel.quelle}` + (regel.notiz ? ` – ${regel.notiz}` : '') + ' · Zeitraffer: Eine Wehe im Fenster steht für etwa 1–2 Minuten.';
 }
 

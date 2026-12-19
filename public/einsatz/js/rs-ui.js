@@ -16,10 +16,21 @@ function initEKG() {
     ctx = canvas.getContext('2d');
     canvas.width = canvas.clientWidth || canvas.parentElement.clientWidth || 600;
     canvas.height = canvas.clientHeight || 150;
+    ekgGroesseGeaendert.zuletzt = ekgGroesse();
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     lastEcgY = canvas.height * 0.35; lastPlethY = canvas.height * 0.8;
     scanX = 0; currentPhase = 0; lastFrameTime = Date.now();
     ekgAnimId = requestAnimationFrame(animate);
+}
+
+// C5: Am Handy feuert resize auch, wenn die Adressleiste beim Wischen ein- und ausfährt – der Monitor-Kasten
+// bleibt dabei gleich groß. Nur neu einpassen, wenn er sich wirklich geändert hat (sonst springt die Kurve).
+function ekgGroesse() { const box = canvas && canvas.parentElement; return box ? box.clientWidth + 'x' + box.clientHeight : ''; }
+function ekgGroesseGeaendert() {
+    const groesse = ekgGroesse();
+    if (groesse === ekgGroesseGeaendert.zuletzt) return false;
+    ekgGroesseGeaendert.zuletzt = groesse;
+    return true;
 }
 
 function getWave(t, peak, width, amp) { return amp * Math.exp(-Math.pow((t - peak) / width, 2)); }
@@ -88,6 +99,10 @@ function animate() {
 // ------------------------------------------------------------------------------------------
 let audioCtx, beepTimer, currentLungSound = null, currentAmbientSound = null, currentPatientSound = null, isMuted = false;
 
+// C5: Tonspuren über js/ton.js – auf iPhone/iPad ein festes, entsperrtes Element je Spur mit eigener
+// Lautstärkeregelung, überall sonst genau new Audio(datei) wie bisher.
+function tonElement(spur, datei) { return typeof window.simAudio === 'function' ? window.simAudio(spur, datei) : new Audio(datei); }
+
 function initAudio() {
     try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -105,6 +120,29 @@ function toggleMute() {
     }
 }
 function stopAllSounds() { [currentLungSound, currentAmbientSound, currentPatientSound].forEach(a => a && a.pause()); clearTimeout(beepTimer); beepTimer = null; }
+// C5: automatische Pause (rs-engine.js einsatzRuhen/einsatzWeiter) – auch alle Töne halten an, sonst stöhnt
+// der Patient bei gesperrtem Handy in der Tasche weiter. Danach laufen sie weiter (Lungengeräusche sind
+// kurze Hörproben – die nicht mitten im Satz fortsetzen).
+let autoPause = null;
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        if (autoPause) return;
+        const laufend = new Set([currentAmbientSound, currentPatientSound, currentLungSound].filter(a => a && !a.paused));
+        if (window.simAudio && window.simAudio.laufende) window.simAudio.laufende().forEach(a => laufend.add(a));
+        const fall = typeof einsatzRuhen === 'function' && einsatzRuhen();
+        const kontext = !!(audioCtx && audioCtx.state === 'running');
+        if (!fall && !laufend.size && !kontext) return;
+        laufend.forEach(a => a.pause());
+        if (kontext) audioCtx.suspend().catch(() => {});
+        autoPause = { toene: [...laufend], fall, kontext };
+    } else if (autoPause) {
+        const { toene, fall, kontext } = autoPause;
+        autoPause = null;
+        if (fall && typeof einsatzWeiter === 'function') einsatzWeiter();
+        if (kontext && audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        if (!isMuted && !(p && p.caseFinished)) toene.forEach(a => { if (a !== currentLungSound) a.play().catch(() => {}); });
+    }
+});
 function playMonitorBeep() {
     if (!audioCtx || isMuted || p.isArrest || p.hr <= 0 || p.caseFinished) return;
     if (!p.discovered.spo2 && !p.monitorEkg) return;
@@ -136,7 +174,7 @@ function lungSoundFile() {
 function playLungSound() {
     if (currentLungSound) { currentLungSound.pause(); currentLungSound.currentTime = 0; }
     if (isMuted) return;
-    currentLungSound = new Audio(asset(lungSoundFile())); currentLungSound.volume = 0.8;
+    currentLungSound = tonElement('lunge', asset(lungSoundFile())); currentLungSound.volume = 0.8;
     currentLungSound.play().catch(() => {});
     setTimeout(() => currentLungSound && currentLungSound.pause(), 9000);
 }
@@ -144,7 +182,7 @@ function playAmbientSound(env) {
     if (currentAmbientSound) { currentAmbientSound.pause(); currentAmbientSound.currentTime = 0; currentAmbientSound = null; }
     const file = AMBIENT_FILES[env];
     if (!file) return;
-    currentAmbientSound = new Audio(asset(file)); currentAmbientSound.loop = true;
+    currentAmbientSound = tonElement('umgebung', asset(file)); currentAmbientSound.loop = true;
     currentAmbientSound.volume = ['traffic', 'club', 'factory', 'work'].includes(env) ? 0.25 : 0.08;
     if (!isMuted) currentAmbientSound.play().catch(() => {});
 }
@@ -168,7 +206,7 @@ function playPatientSound(type) {
     const file = C1_GERAEUSCHE.includes(type) ? `geraeusche/${type}.mp3`
         : { moaning: 'pat_moaning.mp3', screaming: 'pat_screaming.mp3', mumbling: 'pat_mumbling.mp3' }[type];
     if (!file || p.isArrest || p.gcs <= 3) return;
-    currentPatientSound = new Audio(asset(file)); currentPatientSound.loop = true; currentPatientSound.volume = 0.45;
+    currentPatientSound = tonElement('patient', asset(file)); currentPatientSound.loop = true; currentPatientSound.volume = 0.45;
     if (!isMuted) currentPatientSound.play().catch(() => {});
 }
 
@@ -224,6 +262,7 @@ function startTimer(action, delegated = false, onComplete = finalizeAction) {
     document.getElementById('progress-text').textContent = delegated ? `Helfer: „${action.label}“ läuft...` : `${action.label} läuft...`;
     let pct = 0; const step = 100 / ((action.time || 3) * 10);
     const t = setInterval(() => {
+        if (p.ruhtSeit) return;   // C5: automatische Pause – die Maßnahme läuft danach weiter
         pct += step; if (fill) fill.style.width = Math.min(100, pct) + '%';
         if (pct >= 100) { clearInterval(t); prog?.classList.add('hidden'); if (fill) fill.style.width = '0%'; onComplete(action, delegated); }
     }, 100);
@@ -266,7 +305,7 @@ function showPupilModal() {
     const cnt = document.getElementById('eyes-container'), fl = document.getElementById('flashlight');
     cnt.onpointermove = cnt.ontouchmove = (e) => {
         e.preventDefault(); fl.style.opacity = '1';
-        const pt = (e.touches && e.touches[0]) || e;
+        const pt = lampeUeberFinger(e, (e.touches && e.touches[0]) || e);
         const r = cnt.getBoundingClientRect();
         fl.style.left = (pt.clientX - r.left) + 'px'; fl.style.top = (pt.clientY - r.top) + 'px';
         const check = (eyeId, pup, base, react) => {
@@ -279,6 +318,13 @@ function showPupilModal() {
     };
     cnt.onpointerleave = cnt.ontouchend = () => { fl.style.opacity = '0'; L.style.setProperty('--pupil-size', cfg.l + 'px'); R.style.setProperty('--pupil-size', cfg.r + 'px'); };
     m.classList.remove('hidden');
+}
+// C5: Am Finger liegt das Licht sonst genau unter der Fingerkuppe und ist nicht zu sehen – es sitzt deshalb
+// ein Stück darüber (wie eine Lampe, die man von unten hält). Mit der Maus bleibt alles wie bisher.
+const LAMPE_FINGER_ABSTAND = 70;
+function lampeUeberFinger(e, pt) {
+    const finger = !!e.touches || e.pointerType === 'touch' || e.pointerType === 'pen';
+    return finger ? { clientX: pt.clientX, clientY: pt.clientY - LAMPE_FINGER_ABSTAND } : pt;
 }
 function closePupilModal() { document.getElementById('pupil-modal')?.classList.add('hidden'); }
 
@@ -509,7 +555,7 @@ function showMouthModal() {
     md.style.setProperty('--light-x', '50%'); md.style.setProperty('--light-y', '50%');
     if (!mouthLightBound) {
         const mc = document.getElementById('mouth-container');
-        const move = (e) => { e.preventDefault(); const pt = (e.touches && e.touches[0]) || e; const r = mc.getBoundingClientRect(); md.style.setProperty('--light-x', (pt.clientX - r.left) + 'px'); md.style.setProperty('--light-y', (pt.clientY - r.top) + 'px'); };
+        const move = (e) => { e.preventDefault(); const pt = lampeUeberFinger(e, (e.touches && e.touches[0]) || e); const r = mc.getBoundingClientRect(); md.style.setProperty('--light-x', (pt.clientX - r.left) + 'px'); md.style.setProperty('--light-y', (pt.clientY - r.top) + 'px'); };
         mc.addEventListener('pointermove', move); mc.addEventListener('touchmove', move, { passive: false });
         mouthLightBound = true;
     }
@@ -654,7 +700,7 @@ function applyStartPreselection() {
 }
 
 document.body.addEventListener('click', () => { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); });
-window.addEventListener('resize', () => { if (p.activeCase) initEKG(); });
+window.addEventListener('resize', () => { if (p.activeCase && (!canvas || ekgGroesseGeaendert())) initEKG(); });
 document.addEventListener('DOMContentLoaded', () => {
     initLazyLayers();
     applyStartPreselection();

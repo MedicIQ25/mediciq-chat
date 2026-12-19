@@ -797,7 +797,7 @@ function updateNaBadge() {
 // VITALWERTE-TAKT (alle 2 Sekunden)
 // ------------------------------------------------------------------------------------------
 setInterval(() => {
-    if (!p.activeCase || p.caseFinished || p.reaHandedOver) return;
+    if (!p.activeCase || p.caseFinished || p.reaHandedOver || p.ruhtSeit) return;
     const c = p.activeCase;
     if (p.isArrest) { reaTick(); updateUI(); return; }
 
@@ -853,7 +853,7 @@ setInterval(() => {
 
 // Sekundentakt: Einsatzuhr, NA-Anfahrt, RR-Intervall, Reanimations-Zeiten
 setInterval(() => {
-    if (!p.activeCase || p.caseFinished) return;
+    if (!p.activeCase || p.caseFinished || p.ruhtSeit) return;
     const el = document.getElementById('mission-timer');
     if (el) el.textContent = fmtTime(elapsedSec());
 
@@ -899,7 +899,7 @@ setInterval(() => {
 
 // Kompressions-Samples fürs Balkendiagramm
 setInterval(() => {
-    if (!p.activeCase || !p.isArrest || !(p.helperHDM || p.playerHDM)) return;
+    if (!p.activeCase || !p.isArrest || !(p.helperHDM || p.playerHDM) || p.ruhtSeit) return;
     const depth = Math.max(0, Math.min(1, p.hdmDepthQuality + (Math.random() - 0.5) * 0.15));
     const release = Math.max(0, Math.min(1, p.hdmReleaseQuality + (Math.random() - 0.5) * 0.15));
     p.hdmHistory.push({ depth, release }); if (p.hdmHistory.length > 15) p.hdmHistory.shift();
@@ -907,6 +907,35 @@ setInterval(() => {
     while (p.hdmQualityWindow.length && p.hdmQualityWindow[0].t < Date.now() - 90000) p.hdmQualityWindow.shift();
     renderHdmQualityUI();
 }, 550);
+
+// ------------------------------------------------------------------------------------------
+// C5: AUTOMATISCHE PAUSE (Daniels Wahl F6 a, alle Geräte)
+// Anruf, App-Wechsel, Sperrbildschirm oder ein anderer Browser-Tab: Der Einsatz ruht, bis die Seite wieder zu
+// sehen ist, und geht dann genau dort weiter. Vorher liefen die Uhren weiter (Einsatzzeit, Notarzt-Anfahrt,
+// RR-Intervall, Reanimation, Wehen), die Vitalwerte im Hintergrund aber kaum: Zeiten sprangen, der Notarzt
+// konnte beim Zurückkommen schon da sein. Einen Pausenknopf gibt es bewusst nicht.
+// Beim Weitermachen rücken alle Zeitpunkte um die Ruhezeit nach hinten – Abstände (z. B. Notarzt nach
+// 5 Minuten nachgefordert?) und die Einsatzdauer im Ergebnis zählen damit nur die gespielte Zeit.
+// ------------------------------------------------------------------------------------------
+const RUHE_ZEITPUNKTE = ['naCallTime', 'naArrivalAt', 'lastRRTime', 'rrPauseStart', 'arrestStartTime', 'lastAnalysisTime',
+    'firstHdmTime', 'helperHDMStartTime', 'playerHDMStartTime'];
+const RUHE_ZEITPUNKTE_GEBURT = ['linksZeit', 'naechsteWehe', 'kopfZeit', 'geborenZeit', 'nbWarmZeit', 'fensterGeparkt', 'krampfBis', 'krampfEnde'];
+function einsatzRuhen() {
+    if (!p.activeCase || p.caseFinished || p.ruhtSeit) return false;
+    p.ruhtSeit = Date.now();
+    return true;
+}
+function einsatzWeiter() {
+    if (!p.ruhtSeit) return;
+    const d = Date.now() - p.ruhtSeit;
+    p.ruhtSeit = null;
+    const rueck = (obj, k) => { if (obj && typeof obj[k] === 'number' && obj[k] > 0) obj[k] += d; };
+    RUHE_ZEITPUNKTE.forEach(k => rueck(p, k));
+    if (p.evaluation) { rueck(p.evaluation, 'startTime'); rueck(p.evaluation, 'ekgTime'); }
+    if (p.gyn) RUHE_ZEITPUNKTE_GEBURT.forEach(k => rueck(p.gyn, k));
+    (p.hdmQualityWindow || []).forEach(w => { w.t += d; });
+    updateNaBadge();
+}
 
 // ------------------------------------------------------------------------------------------
 // REANIMATION (AED)
