@@ -371,11 +371,17 @@ const hat = (events, teil) => events.some(e => e.includes(teil));
 
         // =========================== 7. Bestandsschutz: alt gegen neu ===========================
         console.log(`Bestandsschutz: alle bisherigen Fälle, neu gegen ${VERGLEICH}`);
-        const ids = await (async () => {
-            const pg = await ctx.newPage(); await pg.goto(`${BASIS}/alt/einsatz/`);
+        const fallIds = async pfad => {
+            const pg = await ctx.newPage(); await pg.goto(`${BASIS}${pfad}`);
             const l = await pg.evaluate(() => getAllCases().map(c => c.id)); await pg.close(); return l;
-        })();
-        pruefe(ids.length === 85, `alter Stand: 85 Fälle (${ids.length})`);
+        };
+        const ids = await fallIds('/alt/einsatz/');
+        const neuIds = await fallIds('/einsatz/');
+        // keine feste Fallzahl (die wächst mit jeder Etappe): Der alte Stand muss Fälle liefern, und keiner davon darf im neuen fehlen
+        const fehlen = ids.filter(id => !neuIds.includes(id));
+        pruefe(ids.length > 0, `alter Stand ${VERGLEICH} liefert Fälle (${ids.length})`);
+        pruefe(!fehlen.length, `alle Fälle aus ${VERGLEICH} gibt es auch im neuen Stand${fehlen.length ? ' – es fehlen: ' + fehlen.join(', ') : ''}`);
+        console.log(`  ${ids.length} Fälle in ${VERGLEICH}, ${neuIds.length} im neuen Stand`);
         // die Uhr gilt je Browser-Kontext: jeder Arbeiter bekommt seinen eigenen
         const ablauf = async (kx, url) => {
             const pg = await oeffne(kx, url, konsole);

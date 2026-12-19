@@ -2,6 +2,16 @@
  * Spielt eine Geburt über die echten Knöpfe durch. Das Fenster muss schon offen sein.
  * Vorher window.GEBURT_TEST = { tempo, variante } setzen, damit der Ablauf vorhersehbar ist.
  *
+ * Uhr: Das Fenster rechnet mit echter Zeit (Zeitraffer tempo, nach der Geburt läuft die Kinder-Uhr dreifach).
+ * Damit das Ergebnis nicht davon abhängt, wie schnell der Rechner klickt, steht die Fenster-Uhr (z.tempo = 0)
+ * während des ganzen Durchlaufs. Sie läuft nur, während der Test auf etwas wartet (bis(): nächste Wehe,
+ * Vorbereitung fertig, Kopf geboren, Kinder-Uhr bei x s …), und hält im selben Augenblick wieder an, in dem
+ * das erreicht ist – das Nachsehen und Anhalten geschieht im Browser in einem Schritt. Geklickt wird also immer
+ * bei stehender Uhr: in der Wehe, vor der Krone, bei 0 s nach der Geburt usw. Zwei Haltepunkte (Setter auf dem
+ * Zustand) halten die Uhr außerdem genau dann an, wenn der Kopf 50 % erreicht bzw. das Kind geboren ist.
+ * Langsame Klicks (das Fenster zeichnet im kopflosen Chromium nur wenige Bilder pro Sekunde) kosten so nur Zeit.
+ * js/geburt-fenster.js bleibt unverändert.
+ *
  * plan: { rs, kopf: 'damm'|'fuehr'|'keine', schulter: 'senken'|'abwarten', lage, cm, kl,
  *         nabel: true/false, loesen: true/false, frueh: true/false (zu früh abnabeln),
  *         absaugen, zug (an der Nabelschnur ziehen), ziehen (am Kind ziehen), transport, spaetWarm }
@@ -14,16 +24,50 @@ async function geburtDurchspielen(page, plan) {
             vorne: z.vorne, kind: z.kindGeboren, weheNr: z.weheNr, nb: GeburtFenster._nbSek(), gefunden: z.nabelGefunden, form: z.form, frage: !!z.frage,
             schritte: Array.from(z.schritte), prep: z.prep, fertig: z.fertig, atonie: z.m.atonieAb };
     });
-    const klick = async id => { await page.click(`#gf-aktionen [data-a="${id}"]`, { timeout: 5000 }); };
+    // großzügige Zeitgrenze: Die Uhr steht beim Klicken, ein langsamer Klick ändert am Ergebnis nichts
+    const klick = async id => { await page.click(`#gf-aktionen [data-a="${id}"]`, { timeout: 30000 }); };
     const warte = (fn, arg, ms = 30000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 20 });
-    const inWehe = () => warte(() => GeburtFenster._zustand().zyklus < 5.5);
-    // klickt in der Wehe, bis sich der Zustand ändert (in der Pause bewirken manche Knöpfe nichts)
+
+    // ---------- Uhr des Fensters
+    const TEMPO = await page.evaluate(() => (window.GEBURT_TEST && window.GEBURT_TEST.tempo) || GeburtFenster._zustand().tempo || 1);
+    const HAND_AB = 50;   // Hand an Damm bzw. Kopf: unter der Krone (60), über 45 (darunter „schneidet noch nicht durch“)
+    await page.evaluate(() => {
+        GeburtFenster._zustand().tempo = 0;
+        // Bedingungen, bis zu denen bis() die Uhr laufen lässt (z = Zustand des Fensters, a = Wert aus dem Test)
+        window.__gfBis = {
+            wehe: z => z.zyklus < 5.5,                                          // in einer Wehe, nicht ganz am Ende
+            vorbereitet: (z, id) => z.prep[id] || z.phase !== 2,
+            kopfDurchtritt: (z, hand) => z.kopfGeboren ? 'kopf'
+                : hand !== null && z.fortschritt >= hand ? 'hand'
+                : z.fortschritt < 60 && z.zyklus < 5.5 && !z.pressDieseWehe ? 'pressen' : false,
+            kopf: z => z.kopfGeboren,
+            gedreht: z => z.gedreht,
+            vorne: z => z.vorne,
+            naechsteWehe: (z, nr) => z.weheNr > nr && z.zyklus < 5.5,
+            kinderUhr: (z, sek) => GeburtFenster._nbSek() >= sek
+        };
+    });
+    // Uhr laufen lassen, bis die Bedingung erfüllt ist; dann steht sie wieder (Rückgabe: Wert der Bedingung)
+    const bis = async (name, arg = null) => (await warte(([n, a, t]) => {
+        const z = GeburtFenster._zustand(), r = window.__gfBis[n](z, a);
+        z.tempo = r ? 0 : t;
+        return r;
+    }, [name, arg, TEMPO])).jsonValue();
+    // Haltepunkt: hält die Uhr an, sobald das Fenster das Feld auf mindestens „ab“ setzt – im selben Augenblick
+    // (Setter), nicht erst beim nächsten Nachsehen des Tests. Gilt einmal, danach ist das Feld wieder normal.
+    const haltepunkt = (feld, ab) => page.evaluate(([f, a]) => {
+        const z = GeburtFenster._zustand();
+        const anhalten = v => { z.tempo = 0; Object.defineProperty(z, f, { value: v, writable: true, enumerable: true, configurable: true }); };
+        if (z[f] >= a) return anhalten(z[f]);
+        let wert = z[f];
+        Object.defineProperty(z, f, { enumerable: true, configurable: true, get: () => wert, set: v => { if (v >= a) anhalten(v); else wert = v; } });
+    }, [feld, ab]);
+    // in einer Wehe klicken (die Uhr steht dabei in der Wehe), bis sich der Zustand ändert
     const inDerWehe = async (id, fertig) => {
         for (let i = 0; i < 12; i++) {
-            await inWehe();
+            await bis('wehe');
             await klick(id);
             if (await page.evaluate(fertig)) return true;
-            await page.waitForTimeout(80);
         }
         throw new Error(`Knopf ${id} wirkte nicht`);
     };
@@ -42,27 +86,29 @@ async function geburtDurchspielen(page, plan) {
             if ((await Z()).phase !== 2) break;
             if ((await Z()).prep[id]) continue;
             await klick(id);
-            await warte(i => GeburtFenster._zustand().prep[i] || GeburtFenster._zustand().phase !== 2, id);
+            await bis('vorbereitet', id);
         }
         if ((await Z()).phase === 2) { await klick('lage_' + (plan.lage || 'steinschnitt')); await klick('bereit'); }
     }
     // ---------- 3 Geburt des Kopfes
-    for (let runde = 0; runde < 4000; runde++) {
-        const s = await Z();
-        if (s.kopf) break;
-        if (s.fort < 60) {
-            if (s.wehe && !s.press) await klick('pressen').catch(() => {});
-            else await page.waitForTimeout(30);
-            continue;
-        }
-        if (plan.kopf === 'keine') { await page.waitForTimeout(50); continue; }
-        await inWehe();
+    // In jeder Wehe zum Pressen anleiten. Bei 50 % steht die Uhr (Haltepunkt): Hand an Damm bzw. Kopf legen
+    // (gedrückt halten), dann bis zur Geburt des Kopfes laufen lassen. Bei kopf 'keine' kommt der Kopf ungebremst.
+    const hand = plan.kopf !== 'keine' ? HAND_AB : null;
+    if (hand !== null && !(await Z()).kopf) await haltepunkt('fortschritt', hand);
+    for (let runde = 0; runde < 300; runde++) {
+        const wo = await bis('kopfDurchtritt', hand);
+        if (wo === 'kopf') break;
+        if (wo === 'pressen') { await klick('pressen'); continue; }
         const b = await page.locator(`#gf-aktionen [data-halten="${plan.kopf}"]`).boundingBox();
         await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
         await page.mouse.down();
-        await warte(() => GeburtFenster._zustand().kopfGeboren);
+        await warte(h => GeburtFenster._zustand().halten === h, plan.kopf);
+        await bis('kopf');
         await page.mouse.up();
+        break;
     }
+    // Sicherheitsnetz: Kommt das Kind irgendwann von selbst, steht die Uhr ab diesem Augenblick
+    await haltepunkt('kindGeboren', true);
     if (plan.ziehen) await klick('ziehen');
     // ---------- Nabelschnur und Schultern
     if (plan.nabel) {
@@ -71,16 +117,15 @@ async function geburtDurchspielen(page, plan) {
     }
     if (plan.schulter === 'abwarten') {
         await klick('abwarten');
-        await warte(() => GeburtFenster._zustand().vorne);
+        await bis('vorne');
     } else {
-        await warte(() => GeburtFenster._zustand().gedreht);
+        await bis('gedreht');
         await inDerWehe('senken', () => GeburtFenster._zustand().vorne);
     }
-    const nr = (await Z()).weheNr;
-    await warte(n => GeburtFenster._zustand().weheNr > n, nr);
+    await bis('naechsteWehe', (await Z()).weheNr);
     if (!(await Z()).kind) await inDerWehe('heben', () => GeburtFenster._zustand().kindGeboren);
-    // ---------- 4/5 Neugeborenes und Mutter
-    const nbBis = sek => warte(x => GeburtFenster._nbSek() >= x, sek);
+    // ---------- 4/5 Neugeborenes und Mutter (die Uhr steht, Kinder-Uhr bei 0 s)
+    const nbBis = sek => bis('kinderUhr', sek);
     const apgar = async m => {
         await klick('apgar');
         await warte(() => GeburtFenster._zustand().form === 'apgar');
@@ -112,7 +157,7 @@ async function geburtDurchspielen(page, plan) {
     if (!plan.rs) await klick('oxytocin');
     await klick('fritsch');
     if (plan.zug) await klick('plazenta_zug');
-    await page.waitForTimeout(150);
+    await nbBis(70);   // den Zeitsprung gibt es erst ab 70 s (und nach dem Abnabeln)
     await klick('vorspulen');
     if ((await Z()).atonie !== null && !plan.atonieLassen) await klick('anreiben');
     await apgar(5);
