@@ -138,6 +138,9 @@
     #eyes-container { overflow: hidden; }
     /* Unschärfe kostet am Handy bei jedem Monitorbild Rechenzeit – abdunkeln reicht */
     #app-container *, [id$="-modal"], .modal-overlay, #gf-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    /* C2: Bonus-Schild etwas kleiner und näher an die Ecke */
+    #bonus-schild { top: 8px; right: 8px; font-size: 0.72rem; padding: 4px 9px 4px 7px; }
+    #na-badge:not(.hidden) ~ #bonus-schild { top: 50px; }
 }
 
 /* Handy quer (F3 a): Hinweis statt gequetschter Ansicht – der Einsatz ruht nicht, er läuft weiter */

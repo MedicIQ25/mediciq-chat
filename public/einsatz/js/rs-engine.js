@@ -67,15 +67,36 @@ function storageRemove(key) { try { localStorage.removeItem(key); } catch (e) { 
 // ------------------------------------------------------------------------------------------
 // START
 // ------------------------------------------------------------------------------------------
+// C2 Prüfungskern (Daniel 19.12.2026, F6 a + F7 a): seltene Neuro-Fälle sind „Bonus · selten in der
+// Prüfung“. Sie bleiben spielbar und werden genauso bewertet; Fall-IDs, Kategorie 'neuro', Ergebnisformat
+// und Stapel-Schlüssel bleiben gleich.
+const RS_BONUS_FAELLE = new Set([
+    'rs_tga_01',       // Transiente globale Amnesie
+    'rs_ms_01',        // Multiple Sklerose (Schub)
+    'rs_parkinson_01'  // Akinetische Krise (Parkinson)
+]);
+function istBonusFall(c) { return !!c && RS_BONUS_FAELLE.has(c.id); }
+// Inhalt des Schilds (Einsatzkopf #bonus-schild und Auswertung), Aussehen: .bonus-schild in style.css
+const BONUS_SCHILD_INHALT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z"/></svg><span><b>Bonus</b> · selten in der Prüfung</span>';
+// Neuer Stapel: gemischt, aber erst alle Kernfälle, danach die Bonusfälle (pop() zieht von hinten,
+// also stehen die Bonusfälle vorn). Themen ohne Bonusfälle bleiben wie bisher.
+function neuerStapel(cases) {
+    const ids = shuffleCopy(cases.map(c => c.id));
+    const bonus = ids.filter(id => RS_BONUS_FAELLE.has(id));
+    if (!bonus.length || bonus.length === ids.length) return ids;
+    return bonus.concat(ids.filter(id => !RS_BONUS_FAELLE.has(id)));
+}
+
 // Fälle werden wie ein Kartenstapel gezogen (keine Wiederholung, bis alle Fälle einer Kategorie
 // dran waren). Der Stapel wird im Browser gespeichert und überlebt so das Neuladen der Seite.
+// Ein gespeicherter Stapel läuft unverändert weiter; die Reihenfolge Kern → Bonus gilt erst für den nächsten.
 function drawCase(cat) {
     const cases = scenarioDB[cat] || scenarioDB.intern;
     const key = 'mediciq_rs_deck_' + cat;
     let deck = [];
     try { deck = JSON.parse(storageGet(key) || '[]'); } catch (e) { deck = []; }
     deck = deck.filter(id => cases.some(c => c.id === id));
-    if (!deck.length) deck = shuffleCopy(cases.map(c => c.id));
+    if (!deck.length) deck = neuerStapel(cases);
     const id = deck.pop();
     storageSet(key, JSON.stringify(deck));
     return cases.find(c => c.id === id) || cases[0];
@@ -124,6 +145,11 @@ function startMission(forcedCaseId) {
     const baseImg = document.getElementById('patient-body');
     view.classList.toggle('paed-mode', p.kindBild);
     if (baseImg) baseImg.src = asset(isPaed() ? 'patient-child.webp' : ((c.baseImage || 'patient-base') + '.webp'));
+    const bonusSchild = document.getElementById('bonus-schild');
+    if (bonusSchild) {
+        if (!bonusSchild.innerHTML) bonusSchild.innerHTML = BONUS_SCHILD_INHALT;
+        bonusSchild.classList.toggle('hidden', !istBonusFall(c));
+    }
     setSceneBackgroundImage(p.kindBild ? null : SCENE_BACKGROUNDS[c.sceneCategory]);
     if (typeof figurZuruecksetzen === 'function') figurZuruecksetzen();
 
@@ -1616,6 +1642,8 @@ function showEvaluation() {
     document.getElementById('eval-list').innerHTML = `
         <div class="score-circle">${score}%</div>
         <p style="font-size:1.25rem; color:var(--accent); font-weight:bold; margin:0 0 12px; text-align:center;">Note: ${note}</p>
+        ${istBonusFall(c) ? `<div class="eval-block bonus-hinweis"><span class="bonus-schild">${BONUS_SCHILD_INHALT}</span>
+            <p>Dieses Krankheitsbild kommt in der Prüfung selten vor. Gut, wenn du es erkennst – dein Ergebnis zählt wie bei jedem anderen Fall.</p></div>` : ''}
         <div class="abcde-bars">${['X', 'A', 'B', 'C', 'D', 'E'].map(l => `<div class="abcde-bar">${l}<strong style="color:${ev['score' + l] >= 75 ? '#2ecc71' : ev['score' + l] >= 50 ? '#f39c12' : '#e74c3c'};">${ev['score' + l]}%</strong></div>`).join('')}</div>
         <div class="eval-block" style="padding:14px; background:rgba(0,180,216,0.08); border-left:4px solid var(--accent); border-radius:8px;">
             <h4 style="margin:0 0 8px; color:var(--accent);">🤝 SINNHAFT-Übergabe</h4>${buildSinnhaftSummaryHtml()}
