@@ -28,8 +28,8 @@ const Q = {
     berlin: 'SOP Berlin: SOP V 37 Einsetzende Geburt und SOP A 16 Geburtshilfliche Maßnahmen (Freigabe ÄLRD 24.10.2025)',
     sh: 'Algorithmen Schleswig-Holstein 9.0.1 (Stand 14.02.2023): Algorithmus 34 Einsetzende Geburt – Geburt vor Ort',
     bremen: 'Bremer Fibel 2024: Einsetzende Geburt',
-    th: 'Verfahrensanweisungen für den Thüringer Rettungsdienst 2025/26: Neugeborenenversorgung (S. 42)',
-    rlp: 'Ausbildungs- und Behandlungsalgorithmen NotSan Rheinland-Pfalz 2025.1: Algorithmus G2 Geburt',
+    th: 'Verfahrensanweisungen für den Thüringer Rettungsdienst 2026/27: Neugeborenenversorgung (S. 42)',
+    rlp: 'Ausbildungs- und Behandlungsalgorithmen NotSan Rheinland-Pfalz 2026.1: Algorithmus G2 Geburt',
     rs: 'RS-Lektion 27.6/27.7 und SAA/BPR 2025 (BPR Geburtsbegleitung)'
 };
 
