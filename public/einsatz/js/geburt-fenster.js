@@ -26,7 +26,7 @@
 const Q = {
     bpr6: 'SAA/BPR 2025 der 6 Länder (BW, BB, MV, NRW, SN, ST): BPR Geburtsbegleitung (S. 127–128) und Erstversorgung Neugeborener (S. 89–90)',
     berlin: 'SOP Berlin: SOP V 37 Einsetzende Geburt und SOP A 16 Geburtshilfliche Maßnahmen (Freigabe ÄLRD 24.10.2025)',
-    sh: 'Algorithmen Schleswig-Holstein 9.0.1 (Stand 14.02.2023): Algorithmus 34 Einsetzende Geburt – Geburt vor Ort',
+    sh: 'Algorithmen Schleswig-Holstein 10.0 (Stand 15.07.2025): Algorithmus 35 Einsetzende Geburt – Geburt vor Ort',
     bremen: 'Bremer Fibel 2024: Einsetzende Geburt',
     th: 'Verfahrensanweisungen für den Thüringer Rettungsdienst 2025/26: Neugeborenenversorgung (S. 42)',
     rlp: 'Ausbildungs- und Behandlungsalgorithmen NotSan Rheinland-Pfalz 2025.1: Algorithmus G2 Geburt',
