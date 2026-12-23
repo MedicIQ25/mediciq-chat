@@ -203,7 +203,9 @@ function addToLog(msg) {
         log.scrollTop = log.scrollHeight;
     }
     if (/🛑|KUNSTFEHLER|FATALER/.test(msg) && p && p.evaluation && p.evaluation.errorDetails) {
-        p.evaluation.errorDetails.push(msg.replace(/<[^>]*>?/gm, '').trim());
+        // Formatierung (z.B. <span>) entfernen, in der Auswertung steht nur der Text. Ein Tag ist „<“ nur direkt vor
+        // Buchstabe, /, ! oder ? - „GCS < 13“ ist Text und muss stehen bleiben.
+        p.evaluation.errorDetails.push(msg.replace(/<[a-z\/!?][^>]*>?/gi, '').trim());
     }
 }
 function warnOnce(key, msg) { if (!p.warnedOnce[key]) { p.warnedOnce[key] = true; addToLog(msg); } }
