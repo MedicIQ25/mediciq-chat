@@ -18,7 +18,7 @@ const L6 = { adrSchock: 3, abstandText: 'alle 4 Minuten', ladenZuerst: true, que
 const LAENDER = {
     'Baden-Württemberg': L6,
     'Bayern': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Bayern, Medikamentenblatt Epinephrin (22.10.2025)' },
-    'Berlin': { adrSchock: 2, abstandText: 'alle 4 Minuten', quelle: 'Berlin, SOP V 01 Reanimation (S. 14)' },
+    'Berlin': { adrSchock: 2, abstandText: 'alle 4 Minuten', quelle: 'Berlin, SOP V 01 Reanimation (S. 14 und 15)' },
     'Brandenburg': L6,
     'Bremen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Bremen, S. 18' },
     'Hamburg': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'ERC-Leitlinien 2025 (kein eigenes Landesdokument)' },
@@ -27,11 +27,11 @@ const LAENDER = {
     'Niedersachsen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Niedersachsen, Versorgungspfade (S. 28)' },
     'NRW': L6,
     'Rheinland-Pfalz': { pulsAb: 2, ohneVorladen: true, vektorAb: 3, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Rheinland-Pfalz, Algorithmus Z1 (S. 35)' },
-    'Saarland': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Saarland, Medikamentenblatt Adrenalin (S. 12), Manuelle Defibrillation (S. 37)' },
+    'Saarland': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Saarland, Medizinische Kompetenz: Adrenalin (S. 13), Amiodaron (S. 16), Manuelle Defibrillation (S. 37)' },
     'Sachsen': L6,
     'Sachsen-Anhalt': L6,
-    'Schleswig-Holstein': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Schleswig-Holstein, Medikamentenblatt Epinephrin' },
-    'Thüringen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Thüringen, Reanimation Erwachsene (S. 63)' }   // mit der Fassung 2026/27: S. 65
+    'Schleswig-Holstein': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Schleswig-Holstein, Medikamentenblatt Adrenalin (S. 69)' },
+    'Thüringen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Thüringen, Reanimation Erwachsene (S. 65)' }
 };
 const LAND_SONST = { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'ERC-Leitlinien 2025' };
 
