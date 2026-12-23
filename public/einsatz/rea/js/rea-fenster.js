@@ -127,6 +127,7 @@ function oeffnen(o) {
     const ebenen = {};
 
     // -------------------------------------------------------------- Start und Neustart
+    const regel = D.LAENDER[o.land] || D.LAND_SONST;
     function kernOptionen() { return { land: o.land, rolle: o.rolle, hilfe: !!o.hilfe, geraet: o.geraet, fall: o.fall, vorhanden: o.vorhanden }; }
     function beginnen(kern, satz) {
         kernO = kernO || kernOptionen();
@@ -404,11 +405,11 @@ function oeffnen(o) {
         }
         // Atemweg
         {
-            const typen = ['mund', 'absaugen', 'bvm', 'sga', 'tubus', 'kapno'], p = macht(typen), w = wartet(typen), n = typen.includes(ra) ? ra : !z.beatmung ? (z.mundT != null && r.mundVoll() ? 'absaugen' : 'bvm') : r.rs ? null : z.beatmung !== 'sga' ? 'sga' : z.kapno == null ? 'kapno' : null;
+            const typen = ['mund', 'absaugen', 'bvm', 'sga', 'tubus', 'kapno'], p = macht(typen), w = wartet(typen), n = typen.includes(ra) ? ra : !z.beatmung ? (z.mundT != null && r.mundVoll() ? 'absaugen' : 'bvm') : r.rs ? null : z.beatmung !== 'sga' && !regel.atemwegBeiBedarf ? 'sga' : z.kapno == null ? 'kapno' : null;
             const arzt = !r.rs && r.moeglich('tubus').ok;             // die Notärztin könnte intubieren: steht nur im Blatt
             if (p || w) { const a = p ? p.aufgabe : z.warteschlange.find(x => typen.includes(x.typ)); K4.push({ id: 'atem', titel: 'Atemweg', text: kurzName(a.typ), status: p ? tunWort(a, p) : VORGEMERKT, lauf: p, art: 'laeuft' }); }
             else if (z.beutel && !z.beatmung && !typen.includes(ra)) K4.push({ id: 'atem', titel: 'Atemweg', text: 'Brustkorb hebt sich nicht', status: 'keine Luft', blatt: 'atem', art: 'warnt' });
-            else if (!n) K4.push({ id: 'atem', titel: 'Atemweg', text: r.rs ? 'Beatmung läuft' : z.tubus != null ? 'Tubus liegt' : 'Atemweg gesichert', status: z.beatmung !== 'sga' ? '30 zu 2' : '10 Mal pro Minute', art: 'fertig', mehr: arzt ? 'atem' : null });
+            else if (!n) K4.push({ id: 'atem', titel: 'Atemweg', text: r.rs || z.beatmung !== 'sga' ? 'Beatmung läuft' : z.tubus != null ? 'Tubus liegt' : 'Atemweg gesichert', status: z.beatmung !== 'sga' ? '30 zu 2' : '10 Mal pro Minute', art: 'fertig', mehr: arzt || !r.rs && z.beatmung !== 'sga' ? 'atem' : null });
             else K4.push({ id: 'atem', titel: 'Atemweg', text: kurzName(n), status: wer(n), a: n, art: ra === n ? 'dran' : 'offen', mehr: !z.beatmung || !r.rs && (z.beatmung !== 'sga' && z.kapno == null || arzt) ? 'atem' : null });
         }
         // Zugang und Medikamente
@@ -471,7 +472,7 @@ function oeffnen(o) {
         const weg = z.beatmung === 'bvm' ? 'laut rufen, hinsehen, Beutel und Maske 1 Meter weg' : z.beatmung === 'sga' ? 'laut rufen und hinsehen, der Beutel bleibt dran' : 'laut rufen und hinsehen';
         if (z.schockWartet) return z.defi.geladen
             ? { art: 'laden2', voll: true, html: gross('tu', 'ansagen', dran('ansagen', 'ist-schock') + ' ist-allein', 'rufen', 'Alle weg vom Patienten!', weg) }
-            : { art: 'laden1', voll: true, html: karte('blitz', 'Der Defi lädt', 'So lange wird weitergedrückt.' + (z.schocks >= 3 ? ' Energie steigern, wenn das Gerät es kann.' : ' Energie nach Angabe des Herstellers.'), 'defi') };
+            : { art: 'laden1', voll: true, html: karte('blitz', 'Der Defi lädt', 'So lange wird weitergedrückt.' + (regel.energieFest ? ' Energie: ' + regel.energieFest + '.' : z.schocks >= 3 ? ' Energie steigern, wenn das Gerät es kann.' : ' Energie nach Angabe des Herstellers.'), 'defi') };
         if (s) {
             if (s.analyseBis != null) return { art: 'analyse', voll: true, html: karte('warten', 'Hände weg', 'Überleg schon: Wer drückt gleich?') };
             if (s.pulsBis != null) return { art: 'puls', voll: true, html: karte('puls', r.aed ? 'Atmung prüfen' : 'Puls tasten', r.aed ? 'Kopf überstrecken, auf den Brustkorb schauen.' : 'Zwei Finger seitlich am Hals. Höchstens 10 Sekunden.') };
@@ -564,7 +565,7 @@ function oeffnen(o) {
                 '<h3>Beatmen <small>' + (z.beatmung === 'bvm' ? '30 zu 2' : z.beatmung === 'sga' ? '10 Mal pro Minute' : '') + '</small></h3><div class="' + (r.rs ? 'rea-eins' : 'rea-paar') + '">' + zeile('bvm', null, 'Beutel und Maske', r.moeglich('bvm'), z.beatmung ? 'läuft' : '') + (r.rs ? '' : zeile('kapno', null, 'CO₂ messen (Kapnographie)', r.moeglich('kapno'), z.kapno != null ? 'misst' : '')) + '</div>' +
                 (r.rs ? '' : '<h3>Atemweg sichern</h3><div class="rea-paar">' + zeile('sga', null, 'Atemwegshilfe (SGA)', r.moeglich('sga'), z.beatmung === 'sga' && z.tubus == null ? 'sitzt' : '') + zeile('tubus', null, 'Intubieren', r.moeglich('tubus'), z.tubus != null ? 'Tubus liegt' : '') + '</div>') + '</div>';
         }
-        else if (n === 'defi') h = kopf('Defi', '') + jetzt + '<div class="rea-binhalt"><div class="rea-paar">' + kn('tu', 'laden', 'rea-bknopf' + (!r.moeglich('laden').ok ? ' ist-aus' : ra === 'laden' ? ' ist-dran' : ''), '<b>Defi laden</b><em>' + esc(r.moeglich('laden').ok ? 'kurz vor der Kontrolle' : r.moeglich('laden').grund) + '</em>') + zeile('vektor', null, 'Neue Pads: vorne und hinten', r.moeglich('vektor')) + '</div><p class="rea-bhinweis">Bleibt das Kammerflimmern nach 3 Schocks: Pads vorne und hinten kleben und die Energie steigern. Geklebt wird bei der nächsten Kontrolle.</p></div>';
+        else if (n === 'defi') h = kopf('Defi', '') + jetzt + '<div class="rea-binhalt"><div class="rea-paar">' + kn('tu', 'laden', 'rea-bknopf' + (!r.moeglich('laden').ok ? ' ist-aus' : ra === 'laden' ? ' ist-dran' : ''), '<b>Defi laden</b><em>' + esc(r.moeglich('laden').ok ? 'kurz vor der Kontrolle' : r.moeglich('laden').grund) + '</em>') + zeile('vektor', null, 'Neue Pads: vorne und hinten', r.moeglich('vektor')) + '</div><p class="rea-bhinweis">Bleibt das Kammerflimmern nach 3 Schocks: Pads vorne und hinten kleben' + (regel.energieFest ? '' : ' und die Energie steigern') + '. Geklebt wird bei der nächsten Kontrolle.</p></div>';
         else if (n === 'uebergabe') {
             const u = ui.uebergabe, offen = u.saetze.findIndex(s => s.gewaehlt == null), fehlt = u.saetze.filter(s => s.gewaehlt == null).map(s => s.titel);
             if (ui.uFrage) h = kopf('Ohne Übergabe weiter?', 'Die Notärztin weiß dann nicht, was ihr schon getan habt.') + '<div class="rea-binhalt">' + gross('uzurueck', null, 'ist-dran', 'zurueck', 'Zurück zur Übergabe', '') + gross('uspaeter', null, 'ist-wahl', 'mehr', 'Ohne Übergabe weiter', 'Das steht am Ende in der Auswertung.') + '</div>';

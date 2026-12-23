@@ -13,6 +13,9 @@
 // ladenZuerst: der Defi wird schon vor der 1. Kontrolle geladen (6 Länder, S. 85) · ohneVorladen: laden erst nach der Kontrolle (RLP Z1)
 // pulsAb: Pulskontrolle erst ab dieser Kontrolle (RLP Z1) · pulsBeiCo2: ein starker CO₂-Anstieg ist ein Grund für die Pulskontrolle (Hessen K12)
 // vektorAb: Pads vorne-hinten erst ab so vielen Leuten (RLP Z1: mehr als 2 Helfer)
+// atemwegBeiBedarf: Atemwegshilfe nur, wenn die Beatmung mit Beutel und Maske nicht reicht (RLP S. 35 und 36)
+// amio2Kann: Amiodaron 150 mg nach dem 5. Schock ist möglich, aber keine Pflicht (RLP S. 35, Saarland S. 16)
+// energieFest: fest vorgegebene Energie, sie wird auch später nicht gesteigert (Thüringen S. 29)
 const Q6 = 'SAA/BPR 2025: Reanimation Erwachsene (S. 85), Epinephrin (S. 49), Amiodaron (S. 44)';
 const L6 = { adrSchock: 3, abstandText: 'alle 4 Minuten', ladenZuerst: true, quelle: Q6 };
 const LAENDER = {
@@ -26,12 +29,12 @@ const LAENDER = {
     'Mecklenburg-Vorpommern': L6,
     'Niedersachsen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Niedersachsen, Versorgungspfade (S. 28)' },
     'NRW': L6,
-    'Rheinland-Pfalz': { pulsAb: 2, ohneVorladen: true, vektorAb: 3, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Rheinland-Pfalz, Algorithmus Z1 (S. 35)' },
-    'Saarland': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Saarland, Medizinische Kompetenz: Adrenalin (S. 13), Amiodaron (S. 16), Manuelle Defibrillation (S. 37)' },
+    'Rheinland-Pfalz': { pulsAb: 2, ohneVorladen: true, vektorAb: 3, atemwegBeiBedarf: true, amio2Kann: true, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Rheinland-Pfalz, Algorithmus Z1 (S. 35)' },
+    'Saarland': { amio2Kann: true, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Saarland, Medizinische Kompetenz: Adrenalin (S. 13), Amiodaron (S. 16), Manuelle Defibrillation (S. 37)' },
     'Sachsen': L6,
     'Sachsen-Anhalt': L6,
     'Schleswig-Holstein': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Schleswig-Holstein, Medikamentenblatt Adrenalin (S. 69)' },
-    'Thüringen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Thüringen, Reanimation Erwachsene (S. 65)' }
+    'Thüringen': { energieFest: '200 Joule', adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Thüringen, Reanimation Erwachsene (S. 65)' }
 };
 const LAND_SONST = { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'ERC-Leitlinien 2025' };
 
@@ -65,6 +68,9 @@ const AUFGABEN = {
 };
 // Rettungssanitäter sind hier immer als Erste und zu zweit da, deshalb rufen sie RTW und Notarzt
 const NOTRUF_RS = { name: 'RTW und Notarzt rufen', ich: 'Ich fordere RTW und Notarzt nach.', an: '{n}, RTW und Notarzt nachfordern!', ok: 'RTW und Notarzt. Mache ich.', fertig: 'Leitstelle: „Verstanden. RTW und Notarzt sind unterwegs.“' };
+
+// In Ländern mit fester Energie bleibt sie gleich, nur die Pads wandern
+const VEKTOR_FEST = { ich: 'Ich lege neue Pads für vorne und hinten bereit.', an: '{n}, leg neue Pads für vorne und hinten bereit!', ok: 'Neue Pads. Mache ich.', fertig: 'Die neuen Pads liegen bereit. Geklebt wird bei der nächsten Kontrolle.' };
 
 // ------------------------------------------------------------------ Ursachen: 4 H und HITS
 // vorOrt: das Team kann sofort etwas tun · nur: ab dieser Ausbildung · zugang: geht nur mit Zugang
@@ -257,6 +263,6 @@ function szene(id, rolle, nr) {
     return f;
 }
 
-const ReaDaten = { LAENDER, LAND_SONST, AUFGABEN, NOTRUF_RS, URSACHEN, BEHANDLUNG, FRAGEN, SEHEN, RHYTHMUS_NAME, MERKSATZ, SZENEN, szene };
+const ReaDaten = { LAENDER, LAND_SONST, AUFGABEN, NOTRUF_RS, VEKTOR_FEST, URSACHEN, BEHANDLUNG, FRAGEN, SEHEN, RHYTHMUS_NAME, MERKSATZ, SZENEN, szene };
 if (typeof module !== 'undefined' && module.exports) module.exports = ReaDaten; else global.ReaDaten = ReaDaten;
 })(typeof window !== 'undefined' ? window : globalThis);

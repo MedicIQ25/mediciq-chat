@@ -112,7 +112,7 @@ function neu(o) {
     const REIHENFOLGE = ['kollege', 'nef', 'ich', 'na'];
     const nurAb = (typ, extra) => typ === 'behandeln' ? ursache(extra).nur : D.AUFGABEN[typ].nur;
     const darf = (p, typ, extra) => { const n = nurAb(typ, extra); return !n || (n === 'arzt' ? p.beruf === 'arzt' : p.beruf !== 'rs'); };
-    const saetze = (typ, extra) => typ === 'sehen' ? sehen(extra) : typ === 'behandeln' ? Object.assign({}, ursache(extra), extra === RICHTIG[0] ? fall.tun : null) : typ === 'notruf' ? fall.notruf || (rs ? D.NOTRUF_RS : D.AUFGABEN.notruf) : D.AUFGABEN[typ];
+    const saetze = (typ, extra) => typ === 'sehen' ? sehen(extra) : typ === 'behandeln' ? Object.assign({}, ursache(extra), extra === RICHTIG[0] ? fall.tun : null) : typ === 'notruf' ? fall.notruf || (rs ? D.NOTRUF_RS : D.AUFGABEN.notruf) : typ === 'vektor' && regel.energieFest ? Object.assign({}, D.AUFGABEN.vektor, D.VEKTOR_FEST) : D.AUFGABEN[typ];
     const fuelle = (text, name, extra) => (text || '').replace('{n}', name).replace('{x}', extra);
     const freie = () => z.personen.filter(p => p.id !== z.drueckt && !p.aufgabe);
     function wer(typ, extra) {
@@ -452,8 +452,8 @@ function neu(o) {
         // Die Ursache behandelt das Notarzt-Team: gleich, wenn du sie nennst, sonst findet es sie später selbst
         const u = RICHTIG.map(ursache).find(x => x.vorOrt && x.nur);
         if (u && !z.behandelt.some(b => b.ok) && !(z.uebergabe && z.uebergabe.offen) && (z.verdacht && z.verdacht.richtig || z.t - z.nef.da > 100)) macht('behandeln', u.id);
-        if (z.beatmung === 'bvm' && !laeuft('sga')) auftrag('sga');
-        else if (z.beatmung === 'sga' && z.kapno == null) macht('kapno');
+        if (z.beatmung === 'bvm' && !regel.atemwegBeiBedarf && !laeuft('sga')) auftrag('sga');
+        else if ((z.beatmung === 'sga' || z.beatmung && regel.atemwegBeiBedarf) && z.kapno == null) macht('kapno');
     }
 
     // Wohin darf man vorspulen? Bis zum nächsten Ereignis, nie an einer Entscheidung vorbei.
@@ -823,9 +823,9 @@ function neu(o) {
             if (adrBald && z.auf.adr === 0 && !laeuft('adrAuf') && !laeuft('adrGeben') && geht('adrAuf')) return R('adrAuf', adrFaellig ? 'Adrenalin ist dran: aufziehen.' : 'Zieh Adrenalin schon auf, dann ist es rechtzeitig bereit.');
             const co2 = z.kapno == null && z.beatmung && !laeuft('kapno') && !laeuft('sga') && geht('kapno') ? R('kapno', 'Miss das CO₂ (Kapnographie). Es zeigt, wie gut ihr drückt.') : null;
             if (co2 && !dosis) return co2;
-            if (flimmert && bald && z.auf['amio' + bald] === 0 && !laeuft('amioAuf', bald) && !laeuft('amioGeben', bald) && geht('amioAuf', bald)) return R('amioAuf', 'Nach dem ' + (bald === 300 ? 3 : 5) + '. Schock braucht ihr Amiodaron ' + bald + ' mg.', bald);
-            if (moeglich('vektor').ok && geht('vektor')) return R('vektor', '3 Schocks ohne Erfolg: neue Pads vorne und hinten, Energie höher.');
-            if (z.beatmung === 'bvm' && moeglich('sga').ok && ohneMich('sga')) return R('sga', 'Mit einer Atemwegshilfe (SGA) könnt ihr ohne Pause drücken.');
+            if (flimmert && bald && z.auf['amio' + bald] === 0 && !laeuft('amioAuf', bald) && !laeuft('amioGeben', bald) && geht('amioAuf', bald)) return R('amioAuf', bald === 150 && regel.amio2Kann ? 'Nach dem 5. Schock könnt ihr noch einmal Amiodaron geben, 150 mg.' : 'Nach dem ' + (bald === 300 ? 3 : 5) + '. Schock braucht ihr Amiodaron ' + bald + ' mg.', bald);
+            if (moeglich('vektor').ok && geht('vektor')) return R('vektor', '3 Schocks ohne Erfolg: neue Pads vorne und hinten' + (regel.energieFest ? '.' : ', Energie höher.'));
+            if (z.beatmung === 'bvm' && !regel.atemwegBeiBedarf && moeglich('sga').ok && ohneMich('sga')) return R('sga', 'Mit einer Atemwegshilfe (SGA) könnt ihr ohne Pause drücken.');
             if (co2) return co2;
         }
         if (RICHTIG.length && !z.behandelt.some(b => b.ok) && (z.kontrollen > 0 || rs)) {
@@ -838,7 +838,7 @@ function neu(o) {
                 else if (!laeuft('sehen') && !z.gespraech) return R('vermuten', z.verdacht ? 'Das passt noch nicht zu euren Hinweisen. Denk noch einmal nach.' : 'Was passt am besten zu euren Hinweisen?');
             } else if (!laeuft('behandeln') && moeglich('behandeln', z.verdacht.id).ok && !z.behandelt.some(b => b.id === z.verdacht.id) && (verlauf.ursacheNoetig ? geht : ohneMich)('behandeln', z.verdacht.id)) return R('behandeln', ursache(z.verdacht.id).vorOrt ? 'Behandle die Ursache, während weitergedrückt wird.' : 'Das könnt ihr vor Ort nicht beheben: Gib früh Bescheid.', z.verdacht.id);
         }
-        if (!rs && z.beatmung === 'bvm' && moeglich('sga').ok && geht('sga') && !z.zurueck && (rz == null || rz < 60)) return R('sga', 'Mit einer Atemwegshilfe (SGA) könnt ihr ohne Pause drücken.');
+        if (!rs && z.beatmung === 'bvm' && !regel.atemwegBeiBedarf && moeglich('sga').ok && geht('sga') && !z.zurueck && (rz == null || rz < 60)) return R('sga', 'Mit einer Atemwegshilfe (SGA) könnt ihr ohne Pause drücken.');
         if (!aed && zeichen().co2) return R(vorspulZiel() ? 'vorspulen' : 'warten', 'Das CO₂ steigt, ein gutes Zeichen. Drückt bis zur Kontrolle weiter.');
         if (z.gespraech || z.personen.some(p => p.aufgabe)) return R('warten', freie().length ? 'Einen Moment, gleich ist es fertig.' : 'Alle Hände sind beschäftigt. Die Uhr läuft so lange vor.');
         return vorspulZiel() ? R('vorspulen', 'Alles vorbereitet. Du kannst vorspulen.') : null;
@@ -964,7 +964,7 @@ function neu(o) {
             if (amio.length) t.push('Amiodaron: ' + amio.map(g => g.mg + ' mg um ' + uhr(g.t)).join(', ') + '.');
             if (z.schockT[2] != null && !amio.length && flimmertNach(z.schockT[2])) minus('mittel', 49, 'Nach dem 3. Schock fehlte Amiodaron 300 mg.', z.schockT[2]);
             else if (z.schockT[2] != null && amio.length && amio[0].t - amioAb > (z.zugangT > z.schockT[2] - 60 ? 170 : 120)) minus('mittel', 49, 'Amiodaron 300 mg kam erst um ' + uhr(amio[0].t) + '. Du gibst es direkt nach dem 3. Schock.', z.schockT[2]);
-            if (z.schockT[4] != null && amio.length === 1 && flimmertNach(z.schockT[4])) minus('mittel', 48, 'Nach dem 5. Schock fehlte Amiodaron 150 mg.', z.schockT[4]);
+            if (z.schockT[4] != null && amio.length === 1 && !regel.amio2Kann && flimmertNach(z.schockT[4])) minus('mittel', 48, 'Nach dem 5. Schock fehlte Amiodaron 150 mg.', z.schockT[4]);
             alle(['amioFalsch', 'amioDosis', 'amioFrueh', 'amioZuViel'], 'schlecht', 65); aufgehalten(['amioFalsch', 'amioDosis', 'amioFrueh', 'amioZuViel'], 41);
             if (H('ioDirekt')) minus('mittel', 22, H('ioDirekt').text, H('ioDirekt').t);
             aufgehalten(['ioDirekt'], 20);
@@ -979,7 +979,7 @@ function neu(o) {
             t.push(z.tubus != null ? 'Beatmet mit Beutel und Maske, danach ' + (z.sgaT < z.tubus ? 'über eine Atemwegshilfe und zuletzt ' : '') + 'über den Tubus der Notärztin.' : z.beatmung === 'sga' ? 'Beatmet mit Beutel und Maske, danach über eine Atemwegshilfe.' : 'Beatmet mit Beutel und Maske.');
             if (z.beatmungT > 180) minus('mittel', 44, 'Die Beatmung begann erst nach ' + uhr(z.beatmungT) + ' Minuten.', z.ersteKompression);
             if (!rs && z.kapno == null && (regulaer || z.t - z.beatmungT > 240)) minus('mittel', 47, 'Die Kapnographie fehlte. Sie ist Pflicht und zeigt dir, wie gut ihr drückt.', z.beatmungT);
-            if (!rs && z.beatmung !== 'sga' && z.t > 600) minus('mittel', 24, 'Eine Atemwegshilfe fehlte. Damit könnt ihr ohne Pause drücken.', z.beatmungT);
+            if (!rs && z.beatmung !== 'sga' && z.t > 600) { if (regel.atemwegBeiBedarf) t.push('In deinem Bundesland kommt eine Atemwegshilfe nur dazu, wenn ihr so nicht gut beatmen könnt.'); else minus('mittel', 24, 'Eine Atemwegshilfe fehlte. Damit könnt ihr ohne Pause drücken.', z.beatmungT); }
         }
         zeile('atemweg', 'Atemweg und Beatmung', { lektion: rs ? 'rs15' : '5.7' });
 
