@@ -44,8 +44,14 @@ body, html {
 
 /* ---------------- STARTBILDSCHIRM ---------------- */
 #setup-area {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     min-height: 100%; gap: 30px; padding: 20px; overflow-y: auto;
+}
+/* Mittig, solange alles passt. In niedrigen Fenstern (Laptop) lagen Thema und „Einsatz starten“ sonst oben außerhalb
+   und waren nicht erreichbar. Wie im NotSan-Simulator, am Handy gilt handy.css. */
+@media (min-width: 740px) {
+    #setup-area > :first-child { margin-top: auto; }
+    #setup-area > :last-child { margin-bottom: auto; }
 }
 .setup-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 15px; width: 100%; max-width: 1100px; }
 #next-case-preview { width: 100%; max-width: 1100px; text-align: center; color: var(--text-lightgray); font-size: 0.95rem; min-height: 1.4em; }
