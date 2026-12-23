@@ -33,7 +33,7 @@ async function seite({ b = 1366, h = 650, handy = false, hell = false, uhr = fal
         const n = path.join(TMP, u.split('/').pop()); if (!fs.existsSync(n)) { const a = await fetch(u); if (!a.ok) return r.abort(); fs.writeFileSync(n, Buffer.from(await a.arrayBuffer())); }
         return r.fulfill({ status: 200, contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(n) }); });
     const p = await c.newPage(), fehler = []; p.on('pageerror', e => fehler.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) fehler.push(m.text().slice(0, 160)); }); p.on('response', r => { if (r.status() >= 400) fehler.push(r.status() + ' ' + r.url()); });
-    if (uhr) { await p.clock.install(); await p.addInitScript(() => { window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 66); }); }
+    if (uhr) { await p.clock.install(); await p.addInitScript(() => { window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 66); window.cancelAnimationFrame = n => clearTimeout(n); }); }
     return { c, p, fehler, vor: ms => p.clock.runFor(ms) };
 }
 // Nachrichten zwischen Seite und Rahmen kommen unter Last später an: nachsehen, bis der Wert stimmt, höchstens 5 Sekunden

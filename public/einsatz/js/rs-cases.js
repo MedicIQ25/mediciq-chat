@@ -48,7 +48,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Thoraxschmerz. Männlich, 58J, ca. 85 kg. Einsatzort: Wohnzimmer.",
             story: "Herr Weber (58) sitzt blass und schweißgebadet auf dem Sofa. Er hält sich die Brust.",
             intro: "Es brennt so... *stöhn*... wie Feuer hinter dem Brustbein. Mir ist schlecht.",
-            fourS: { scene: "Ruhige häusliche Umgebung, Ehefrau anwesend.", safety: "Keine Gefahr für das Team.", situation: "1 Patient.", support: "NA-Indikation: ACS Verdacht + Bradykardie." },
+            fourS: { scene: "Ruhige häusliche Umgebung, Ehefrau anwesend.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "NA-Indikation: ACS Verdacht + Bradykardie." },
             sampler: { S: "Brennender retrosternaler Schmerz, Übelkeit", A: "Pollen", M: "Betablocker (Bisoprolol)", P: "KHK, Hypertonie", L: "Frühstück vor 1h", E: "Ruheschmerz", R: "Raucher, KHK" },
             vitals: { hr: 54, spo2: 95, af: 18, rr: "105/60", bz: 110, temp: 36.6, gcs: 15, rhythm: "SR", stemi: true },
             diagnosis: "ACS / Herzinfarkt (STEMI/NSTEMI)",
@@ -187,7 +187,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Atemnot akut. Männlich, 75J, ca. 90 kg. Einsatzort: Schlafzimmer, nachts.",
             story: "Herr Klein (75) sitzt an der Bettkante, ringt massiv nach Luft. Es brodelt hörbar beim Atmen.",
             intro: "*Blubbern*... ich... *röchel*... ersticke!",
-            fourS: { scene: "Patient sitzt aufrecht, Beine aus dem Bett. Distanzrasseln hörbar.", safety: "Keine Gefahr.", situation: "1 Patient.", support: "NA mit Priorität (Lungenödem)." },
+            fourS: { scene: "Patient sitzt aufrecht, Beine aus dem Bett. Distanzrasseln hörbar.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "NA mit Priorität (Lungenödem)." },
             sampler: { S: "Todesangst, Luftnot, Brodeln", A: "-", M: "Furosemid, Ramipril", P: "Bekannte Herzinsuffizienz", L: "Abendessen (salzig)", E: "Im Liegen schlimmer geworden", R: "Alter, Hypertonie" },
             vitals: { hr: 100, spo2: 82, af: 32, rr: "190/110", bz: 130, temp: 36.5, gcs: 14, rhythm: "SR", stemi: false },
             diagnosis: "Lungenödem / Herzinsuffizienz",
@@ -241,8 +241,8 @@ const RS_SCENARIOS = {
             diagnosis: "Hypertoner Notfall / Hypertensive Krise",
             department: "Innere Medizin / Notaufnahme",
             naRequired: true,
-            naEffects: [],
-            naText: "Der Notarzt übernimmt die weitere Versorgung.",
+            naEffects: ["rrsenkung", "kopfdruck"],
+            naText: "Der Notarzt übernimmt: vorsichtige Blutdrucksenkung (höchstens um ein Fünftel), Voranmeldung.",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["okh"], text: "Oberkörperhochlagerung", letter: "B", weight: 20, critical: false },
@@ -933,7 +933,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Sprachstörungen. Weiblich, 72J, ca. 70 kg. Einsatzort: Wohnzimmer.",
             story: "Frau H. (72) sitzt im Sessel. Der Ehemann berichtet, sie habe beim Frühstück plötzlich die Kaffeetasse fallen lassen.",
             intro: "D... da... is... alles... so... k-komisch...",
-            fourS: { scene: "Patientin wirkt wach, aber desorientiert. Hängender Mundwinkel.", safety: "Keine Gefahr.", situation: "1 Patientin.", support: "NA nachfordern (Schlaganfall-Verdacht)." },
+            fourS: { scene: "Patientin wirkt wach, aber desorientiert. Hängender Mundwinkel.", safety: "Keine Gefahr erkennbar.", situation: "1 Patientin.", support: "NA nachfordern (Schlaganfall-Verdacht)." },
             sampler: { S: "Lähmung rechts, Aphasie (Sprachstörung)", A: "Keine", M: "Marcumar (Blutverdünner!), Ramipril", P: "Vorhofflimmern", L: "Frühstück (Kaffee)", E: "Plötzlicher Beginn vor 30 min", R: "Alter, Vorhofflimmern, Hypertonie" },
             vitals: { hr: 88, spo2: 96, af: 14, rr: "170/95", bz: 110, temp: 36.8, gcs: 14, rhythm: "SR", stemi: false },
             diagnosis: "Schlaganfall (Apoplex)",
@@ -1473,7 +1473,7 @@ const RS_SCENARIOS = {
             intro: "Fasst mich nicht an! Ich weiß, dass ihr Wanzen habt! Seht ihr die Drohnen nicht?!",
             fourS: {
                 scene: "Keine Waffen sichtbar.",
-                safety: "Patient verbal aggressiv. Fluchtweg freihalten! Polizei dazu?",
+                safety: "Patient verbal aggressiv. Fluchtweg freihalten! Polizei dazurufen.",
                 situation: "1 Patient.",
                 support: "Polizei dazurufen. Notarzt, wenn er sich nicht beruhigen lässt."
             },
@@ -1524,8 +1524,8 @@ const RS_SCENARIOS = {
             diagnosis: "Migräne / Status Migraenosus",
             department: "Neurologie (Stroke Unit)",
             naRequired: true,
-            naEffects: [],
-            naText: "Der Notarzt übernimmt die weitere Versorgung.",
+            naEffects: ["analgesie"],
+            naText: "Der Notarzt übernimmt: Analgesie, Mittel gegen die Übelkeit, Voranmeldung Neurologie.",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["befast"], text: "BE-FAST (Abgrenzung Schlaganfall)", letter: "D", weight: 30, critical: true },
@@ -1980,7 +1980,7 @@ const RS_SCENARIOS = {
             diagnosisAlt: ["Offener Pneumothorax (Saugende Wunde)"],
             department: "Unfallchirurgie (Schockraum)",
             naRequired: true,
-            naEffects: ["entlastung"],
+            naEffects: ["entlastung", "analgesie"],
             naText: "Der Notarzt übernimmt: Entlastungspunktion rechts, Analgesie.",
             baseDecline: { spo2: -0.15, rr: -0.08, hr: 0.1 },
             requiredActions: [
@@ -2100,7 +2100,7 @@ const RS_SCENARIOS = {
                 NRS: "Schmerzskala: 10/10 – Oberkörper, brennend.",
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Sofort<br><strong>P</strong> – Provokation/Linderung: Luftzug schmerzt<br><strong>Q</strong> – Qualität: Brennend<br><strong>R</strong> – Region/Ausstrahlung: Oberkörper<br><strong>S</strong> – Stärke: 10/10<br><strong>T</strong> – Zeitverlauf: Akut",
                 ekg: "Sinustachykardie.",
-                NEXUS: "Unauffällig."
+                NEXUS: "Hier nicht nötig: Die Verletzung hat keinen Unfallmechanismus, der die Halswirbelsäule gefährdet."
             },
             lernziel: "Kühlung (nur kurz/lauwarm!), Wunden steril abdecken (Aluderm), Wärmeerhalt (Restkörper!), Volumenmangel antizipieren."
         },
@@ -2309,14 +2309,14 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Fremdkörper im Auge. Männlich, 40J, ca. 85 kg. Einsatzort: Hobbywerkstatt.",
             story: "Ein Mann (40) hat ohne Brille geflext. Jetzt hält er sich die Hände vors Gesicht und schreit.",
             intro: "Mein Auge! Da steckt was drin! Ich trau mich nicht zu gucken! Macht es raus!",
-            fourS: { scene: "Patient sitzt am Boden.", safety: "Laufende Maschinen?", situation: "1 Patient.", support: "RTW (Augenklinik). NA nur bei unstillbaren Schmerzen/Panik." },
+            fourS: { scene: "Patient sitzt am Boden.", safety: "Laufende Maschinen?", situation: "1 Patient.", support: "Notarzt nachfordern: Metallsplitter im Auge mit stärksten Schmerzen." },
             sampler: { S: "Fremdkörpergefühl, Schmerz, Visusverlust", A: "-", M: "-", P: "-", L: "-", E: "Arbeit mit dem Winkelschleifer", R: "Keine Schutzbrille" },
             vitals: { hr: 110, spo2: 98, af: 20, rr: "150/90", bz: 100, temp: 36.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Augenverletzung / Perforation",
             department: "Augenklinik",
-            naRequired: false,
-            naEffects: [],
-            naText: "Der Notarzt übernimmt die weitere Versorgung.",
+            naRequired: true,
+            naEffects: ["analgesie"],
+            naText: "Der Notarzt übernimmt: Analgesie, Voranmeldung Augenklinik.",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["augen"], text: "Beide Augen steril abgedeckt (Fremdkörper belassen!)", letter: "E", weight: 40, critical: true },
@@ -2340,9 +2340,9 @@ const RS_SCENARIOS = {
                 NRS: "Schmerzskala: 9/10 – Auge rechts, stechend.",
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Sofort<br><strong>P</strong> – Provokation/Linderung: Augenbewegung schmerzt extrem<br><strong>Q</strong> – Qualität: Stechend<br><strong>S</strong> – Stärke: 9/10<br><strong>T</strong> – Zeitverlauf: Akut",
                 ekg: "Sinustachykardie.",
-                NEXUS: "Unauffällig."
+                NEXUS: "Hier nicht nötig: Die Verletzung hat keinen Unfallmechanismus, der die Halswirbelsäule gefährdet."
             },
-            lernziel: "Fremdkörper NICHT entfernen! Beidseitige Augenabdeckung (sympathische Augenbewegung verhindern), Beruhigung, sitzender Transport."
+            lernziel: "Fremdkörper NICHT entfernen! Beidseitige Augenabdeckung (sympathische Augenbewegung verhindern), Notarzt nachfordern (starke Schmerzen), Beruhigung, sitzender Transport."
         },
         {
             id: "rs_flail_chest",
@@ -2683,14 +2683,14 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Tierbiss. Weiblich, 28J, ca. 60 kg. Einsatzort: Park.",
             story: "Eine Joggerin (28) wurde von einem Schäferhund angegriffen. Sie hat Bisswunden am rechten Unterarm und an der rechten Wade.",
             intro: "Der hat einfach zugebissen! Überall Blut... und ich glaube, da ist was abgerissen!",
-            fourS: { scene: "Patientin sitzt auf Bank, hält sich den Arm.", safety: "Ist der Hund weg/gesichert? Besitzer vor Ort?", situation: "1 Patientin.", support: "RTW. NA nur bei massivem Weichteilschaden/Schock." },
+            fourS: { scene: "Patientin sitzt auf Bank, hält sich den Arm.", safety: "Ist der Hund weg/gesichert? Besitzer vor Ort?", situation: "1 Patientin.", support: "Notarzt nachfordern: tiefe Bisswunden mit starken Schmerzen, Finger bewegen sich schlecht." },
             sampler: { S: "Schmerzen, blutende Wunden, Angst", A: "Penicillin", M: "-", P: "-", L: "-", E: "Hundeangriff", R: "Infektionsgefahr" },
             vitals: { hr: 105, spo2: 98, af: 20, rr: "130/80", bz: 95, temp: 37, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Hundebiss / Tierbiss",
             department: "Unfallchirurgie / Notaufnahme",
-            naRequired: false,
-            naEffects: [],
-            naText: "Der Notarzt übernimmt die weitere Versorgung.",
+            naRequired: true,
+            naEffects: ["analgesie"],
+            naText: "Der Notarzt übernimmt: Analgesie, Voranmeldung Unfallchirurgie (Sehne und Nerv verletzt?).",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["druckverband", "wund_sek"], text: "Bisswunden versorgt (Druckverband/steril abgedeckt)", letter: "X", weight: 30, critical: true },
@@ -2717,7 +2717,7 @@ const RS_SCENARIOS = {
                 NEXUS: "Unauffällig.",
                 dms: "Rechte Hand: Fingerbeugung eingeschränkt, Kribbeln an Daumen/Zeigefinger."
             },
-            lernziel: "Wundversorgung, DMS (Nerven/Sehnen betroffen?), Impfstatus checken, Polizei (Hundesicherung?), Analgesie durch Notarzt/Notfallsanitäter."
+            lernziel: "Wundversorgung, DMS (Nerven/Sehnen betroffen?), Impfstatus checken, Polizei (Hundesicherung?), Notarzt nachfordern (Schmerztherapie)."
         },
         {
             id: "rs_evisz_01",
@@ -2829,7 +2829,7 @@ const RS_SCENARIOS = {
             diagnosis: "Offener Pneumothorax (Saugende Wunde)",
             department: "Unfallchirurgie (Schockraum)",
             naRequired: true,
-            naEffects: ["entlastung"],
+            naEffects: ["entlastung", "analgesie"],
             naText: "Der Notarzt übernimmt: Thoraxentlastung, Analgesie.",
             baseDecline: { spo2: -0.15, hr: 0.08, rr: -0.04 },
             requiredActions: [
@@ -2953,7 +2953,7 @@ const RS_SCENARIOS = {
                 NRS: "Schmerzskala: 9/10 – Arm/Gesicht, ätzend.",
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Sofort<br><strong>Q</strong> – Qualität: Ätzend<br><strong>R</strong> – Region/Ausstrahlung: Arm/Wange<br><strong>S</strong> – Stärke: 9/10<br><strong>T</strong> – Zeitverlauf: Fortschreitend",
                 ekg: "Sinustachykardie.",
-                NEXUS: "Unauffällig."
+                NEXUS: "Hier nicht nötig: Die Verletzung hat keinen Unfallmechanismus, der die Halswirbelsäule gefährdet."
             },
             lernziel: "Eigenschutz (Handschuhe!), Spülen, Spülen, Spülen (mind. 20 min)! Kontaminierte Kleidung weg. Auge betroffen? -> Augendusche."
         },
@@ -3573,6 +3573,7 @@ const RS_SCENARIOS = {
             pupils: "normal",
             flags: { trauma: true, burn: true },
             findings: {
+                NEXUS: "Hier nicht nötig: Die Verletzung hat keinen Unfallmechanismus, der die Halswirbelsäule gefährdet.",
                 "X-Check": "Keine Blutung, nässende Wunden.",
                 Mund: "Frei (Kein Inhalationstrauma, da heißes Wasser).",
                 Lunge: "Frei, Tachypnoe durch Schmerz/Schreck.",
@@ -3599,15 +3600,15 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Armverletzung. Männlich, 6J, ca. 22 kg. Einsatzort: Spielplatz.",
             story: "Ein 6-jähriger Junge ist vom Klettergerüst gefallen. Er hält seinen linken Unterarm, der 'gebogen' aussieht.",
             intro: "Mein Arm! Er sieht so krumm aus! Mama!",
-            fourS: { scene: "Kind sitzt auf Bank, hält Arm schonend.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "RTW (wenn Schmerz erträglich), sonst NA zur Analgesie." },
+            fourS: { scene: "Kind sitzt auf Bank, hält Arm schonend.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "Notarzt nachfordern: Unterarmbruch bei einem Kind mit starken Schmerzen." },
             sampler: { S: "Schmerz, Fehlstellung, Bewegungseinschränkung", A: "-", M: "-", P: "-", L: "Eis", E: "Sturz auf ausgestreckten Arm", R: "-" },
             vitals: { hr: 110, spo2: 99, af: 24, rr: "110/70", bz: 95, temp: 36.9, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Grünholzfraktur",
             department: "Pädiatrie (Kinderklinik)",
             departmentAlt: ["Unfallchirurgie / Notaufnahme"],
-            naRequired: false,
-            naEffects: [],
-            naText: "Der Notarzt übernimmt die weitere Versorgung.",
+            naRequired: true,
+            naEffects: ["analgesie"],
+            naText: "Der Notarzt übernimmt: Analgesie, danach DMS prüfen.",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["alu_schiene", "schiene"], text: "Unterarm geschient", letter: "E", weight: 40, critical: true },
@@ -3632,7 +3633,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 dms: "DMS linke Hand intakt."
             },
-            lernziel: "DMS prüfen, SAM-Splint (Anmodellieren), Dreiecktuch, Kühlung, Analgesie durch Notarzt/Notfallsanitäter, Transport."
+            lernziel: "DMS prüfen, SAM-Splint (Anmodellieren), Dreiecktuch, Kühlung, Notarzt nachfordern (Schmerztherapie), Transport."
         },
         {
             id: "rs_appendizitis_kind",
@@ -3646,15 +3647,15 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Bauchschmerzen. Weiblich, 8J, ca. 28 kg. Einsatzort: Schule (Sanitätsraum).",
             story: "Ein 8-jähriges Mädchen liegt gekrümmt auf der Liege. Sie hat Fieber und kann das rechte Bein nicht ausstrecken.",
             intro: "Mein Bauch tut weh... hier unten rechts... und mir ist schlecht.",
-            fourS: { scene: "Kind liegt rechtsseitig, Beine angezogen.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "RTW. Notarzt bei starken Schmerzen oder Schockzeichen." },
+            fourS: { scene: "Kind liegt rechtsseitig, Beine angezogen.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "Notarzt nachfordern: starke Bauchschmerzen mit Fieber und Abwehrspannung bei einem Kind." },
             sampler: { S: "Schmerz rechter Unterbauch, Fieber, Übelkeit", A: "-", M: "-", P: "-", L: "Frühstück kaum gegessen", E: "Begann um den Bauchnabel, ist jetzt 'gewandert'", R: "-" },
             vitals: { hr: 115, spo2: 97, af: 20, rr: "105/65", bz: 90, temp: 38.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Appendizitis / Akutes Abdomen",
             department: "Pädiatrie (Kinderklinik)",
             departmentAlt: ["Allgemeinchirurgie"],
-            naRequired: false,
-            naEffects: [],
-            naText: "Der Notarzt übernimmt die weitere Versorgung.",
+            naRequired: true,
+            naEffects: ["analgesie"],
+            naText: "Der Notarzt übernimmt: Analgesie, Voranmeldung Kinderklinik.",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["knierolle"], text: "Schonhaltung unterstützt (Knierolle)", letter: "C", weight: 20, critical: false },
@@ -3676,7 +3677,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Seit heute morgen<br><strong>P</strong> – Provokation/Linderung: Hüpfen/Erschütterung tut weh<br><strong>Q</strong> – Qualität: Stechend<br><strong>R</strong> – Region/Ausstrahlung: Rechter Unterbauch<br><strong>S</strong> – Stärke: 6/10<br><strong>T</strong> – Zeitverlauf: Zunehmend",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Schonhaltung unterstützen (Rolle unter Knie), Wärmeerhalt, Transport Chirurgie, V.a. Appendizitis."
+            lernziel: "Schonhaltung unterstützen (Rolle unter Knie), Wärmeerhalt, Notarzt nachfordern (starke Schmerzen), Transport in eine Kinderklinik mit Kinderchirurgie, V.a. Appendizitis."
         },
         {
             id: "rs_sht_kind_01",
@@ -3920,7 +3921,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Geburt / Wehen. Weiblich, 26J, 40. SSW, ca. 78 kg. Einsatzort: Wohnung, 2. OG. Hinweis der Leitstelle: Das nächste freie NEF ist ca. 10 Minuten entfernt.",
             story: "Eine 26-jährige Frau kniet im Schlafzimmer vor dem Bett, ihr Partner ist sehr aufgeregt. Es ist ihr drittes Kind. Die Fruchtblase ist vor 20 Minuten geplatzt, die Wehen kommen alle 1–2 Minuten und sie presst schon mit.",
             intro: "Es kommt! Ich muss pressen – ins Krankenhaus schaffe ich es nicht mehr!",
-            fourS: { scene: "Geburt in vollem Gang, starke Wehen in kurzen Abständen, Pressdrang.", safety: "Keine Gefahr. Enges Schlafzimmer, Partner aufgeregt.", situation: "1 Patientin – in Kürze 2 Patienten (Mutter und Neugeborenes).", support: "Notarzt und Hebamme nachfordern." },
+            fourS: { scene: "Geburt in vollem Gang, starke Wehen in kurzen Abständen, Pressdrang.", safety: "Enges Schlafzimmer, Partner aufgeregt.", situation: "1 Patientin – in Kürze 2 Patienten (Mutter und Neugeborenes).", support: "Notarzt und Hebamme nachfordern." },
             sampler: { S: "Starke Wehen alle 1–2 Minuten, Pressdrang", A: "Keine bekannt", M: "Eisentabletten", P: "Zwei unkomplizierte Geburten, Schwangerschaft bisher unauffällig", L: "Frühstück vor 3 Stunden", E: "Blasensprung vor 20 Minuten (Fruchtwasser klar), seitdem Presswehen", R: "Die ersten beiden Geburten gingen sehr schnell" },
             vitals: { hr: 104, spo2: 98, af: 24, rr: "128/80", bz: 102, temp: 37.1, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Notgeburt (Geburt vor Ort)",
@@ -3979,7 +3980,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Krampfanfall. Weiblich, 24J, schwanger (35. SSW), ca. 70 kg. Einsatzort: Wohnung.",
             story: "Der Ehemann öffnet aufgeregt: Seine Frau habe seit dem Morgen starke Kopfschmerzen und Augenflimmern gehabt. Vor zwei Minuten sei sie auf dem Sofa plötzlich steif geworden und habe angefangen zu zucken. Sie krampft noch, direkt neben ihr steht ein Couchtisch mit Glasplatte.",
             intro: "*krampft* ... *rhythmische Zuckungen an Armen und Beinen, reagiert nicht*",
-            fourS: { scene: "Schwangere krampft auf dem Sofa, Couchtisch mit Glasplatte direkt daneben.", safety: "Keine Eigengefährdung. Glastisch wegschieben (Verletzungsgefahr).", situation: "1 Patientin (Schwangere – das ungeborene Kind ist mitbetroffen).", support: "Notarzt sofort (Krampfanfall in der Schwangerschaft)." },
+            fourS: { scene: "Schwangere krampft auf dem Sofa, Couchtisch mit Glasplatte direkt daneben.", safety: "Glastisch wegschieben (Verletzungsgefahr).", situation: "1 Patientin (Schwangere – das ungeborene Kind ist mitbetroffen).", support: "Notarzt sofort (Krampfanfall in der Schwangerschaft)." },
             sampler: { S: "Seit dem Morgen Kopfschmerzen und Augenflimmern, jetzt Krampfanfall", A: "Keine bekannt", M: "Eisentabletten", P: "Erste Schwangerschaft, keine Epilepsie; beim letzten Vorsorgetermin erhöhter Blutdruck und Eiweiß im Urin", L: "Mittagessen vor 2 Stunden", E: "Krampfanfall aus der Ruhe heraus auf dem Sofa", R: "Hoher Blutdruck in der Schwangerschaft, Wassereinlagerungen an Beinen und im Gesicht" },
             vitals: { hr: 128, spo2: 89, af: 8, rr: "172/108", bz: 96, temp: 37.0, gcs: 3, rhythm: "SR", stemi: false },
             diagnosis: "Eklampsie / Präeklampsie",
@@ -4035,7 +4036,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Vaginale Blutung in der Schwangerschaft. Weiblich, 35J, 31. SSW, ca. 72 kg. Einsatzort: Wohnung.",
             story: "Die Patientin sitzt blass auf dem Badezimmerboden, auf den Fliesen ist viel Blut. Plötzlich habe es stark aus der Scheide geblutet, dazu kamen heftige Bauchschmerzen. Ihr Bauch ist hart.",
             intro: "Mein Baby! Es blutet so stark – und der Bauch tut so weh, er ist ganz hart!",
-            fourS: { scene: "Viel Blut im Bad, Patientin blass und ängstlich.", safety: "Keine Gefahr. Rutschgefahr durch Blut auf den Fliesen, Handschuhe.", situation: "1 Patientin (Schwangere – das ungeborene Kind ist mitbetroffen).", support: "Notarzt sofort (Blutung in der Spätschwangerschaft mit Schockzeichen)." },
+            fourS: { scene: "Viel Blut im Bad, Patientin blass und ängstlich.", safety: "Rutschgefahr durch Blut auf den Fliesen, Handschuhe.", situation: "1 Patientin (Schwangere – das ungeborene Kind ist mitbetroffen).", support: "Notarzt sofort (Blutung in der Spätschwangerschaft mit Schockzeichen)." },
             sampler: { S: "Starke Blutung aus der Scheide, harter, schmerzhafter Bauch", A: "Penicillin", M: "Eisentabletten", P: "2. Schwangerschaft, Kaiserschnitt vor 4 Jahren", L: "Vor 1 Stunde gegessen", E: "Plötzlich beim Aufstehen vom Sofa", R: "Raucherin, Zustand nach Kaiserschnitt" },
             vitals: { hr: 118, spo2: 96, af: 22, rr: "100/62", bz: 98, temp: 36.6, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Blutung in der Spätschwangerschaft (Plazentalösung / Placenta praevia)",
@@ -4092,7 +4093,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Kreislaufprobleme. Weiblich, 28J, schwanger (37. SSW), ca. 74 kg. Einsatzort: Frauenarztpraxis.",
             story: "In der Frauenarztpraxis liegt die Patientin für eine Untersuchung flach auf dem Rücken auf der Liege. Nach einigen Minuten wurde ihr schwindelig und übel, sie ist blass und schwitzt. Die Ärztin ist im Nachbarraum gebunden, die Arzthelferin hat den Rettungsdienst gerufen.",
             intro: "Mir ist so schwindelig ... mir wird schwarz vor Augen ... und ich bekomme schlecht Luft.",
-            fourS: { scene: "Schwangere liegt flach auf dem Rücken auf der Untersuchungsliege, blass und schweißig.", safety: "Keine Gefahr.", situation: "1 Patientin (Schwangere).", support: "Zunächst keine Nachforderung nötig – die Lagerung entscheidet. Notarzt, falls sie sich nach dem Umlagern nicht bessert." },
+            fourS: { scene: "Schwangere liegt flach auf dem Rücken auf der Untersuchungsliege, blass und schweißig.", safety: "Keine Gefahr erkennbar.", situation: "1 Patientin (Schwangere).", support: "Zunächst keine Nachforderung nötig – die Lagerung entscheidet. Notarzt, falls sie sich nach dem Umlagern nicht bessert." },
             sampler: { S: "Schwindel, Übelkeit, Schwarzwerden vor Augen, leichte Luftnot", A: "Keine bekannt", M: "Eisentabletten", P: "1. Schwangerschaft, bisher unauffällig", L: "Frühstück vor 2 Stunden, ausreichend getrunken", E: "Nach ca. 10 Minuten in flacher Rückenlage auf der Untersuchungsliege", R: "Großer Bauch (37. SSW)" },
             vitals: { hr: 112, spo2: 95, af: 22, rr: "88/52", bz: 92, temp: 36.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Vena-cava-Kompressionssyndrom",

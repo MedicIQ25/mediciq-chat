@@ -2,7 +2,21 @@
   publish = "public"       # Das Frontend liegt im Ordner "public"
   functions = "netlify/functions" # Das Backend liegt hier
 
+# Alte Adresse: der fruehere Simulator (public/index.html) fuehrt zum neuen
+[[redirects]]
+  from = "/"
+  to = "/einsatz/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/index.html"
+  to = "/einsatz/"
+  status = 302
+  force = true
+
+# Alles, was es nicht gibt, fuehrt ebenfalls zum neuen Simulator (vorhandene Dateien bleiben unberuehrt)
 [[redirects]]
   from = "/*"
-  to = "/index.html"
-  status = 200
+  to = "/einsatz/"
+  status = 302

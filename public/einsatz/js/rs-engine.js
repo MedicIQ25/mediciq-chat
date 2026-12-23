@@ -147,7 +147,7 @@ function startMission(forcedCaseId) {
         hdmDepthQuality: 1.0, hdmReleaseQuality: 1.0, hdmHistory: [], hdmQualityWindow: [], helperBusyWith: null,
         arrestStartTime: null, lastAnalysisTime: null, rhythmChecksPerformed: 0, caseEndTriggered: false, noFlowSeconds: 0, firstHdmTime: null, ventilated: false,
         naCalled: false, naCallTime: null, naArrivalAt: null, naOnScene: false, naRea: false,
-        mouthCleared: false, airwayManaged: false, needsHWS: undefined, isSplinted: false, coolingActive: false,
+        mouthCleared: false, airwayManaged: false, needsHWS: undefined, schmerzLaut: ['screaming', 'mumbling'].includes(c.patientSound), isSplinted: false, coolingActive: false,
         rrInterval: 0, lastRRTime: 0, rrPauseStart: null, displayed_rr: '--/--',
         stressFactor: 1.0, hypoxiaSeconds: 0, warnedOnce: {}, sinnhaft: null, samplerCaptured: {},
         pendingTarget: null, pendingTargetLabel: '', pendingO2Boost: 0, pendingO2Type: '', pendingO2Device: '', pendingO2Flow: 0,
@@ -771,9 +771,11 @@ function applySplint(t) {
 function nexusCheck() {
     const c = p.activeCase;
     const f = c.findings && c.findings.NEXUS;
-    const positive = flag('spinal') || (isTrauma() && (p.gcs < 15 || ['screaming', 'mumbling'].includes(c.patientSound) || /sht|sturz|schädel|strangulation|polytrauma/i.test(c.diagnosis)));
+    if (f && f.startsWith('Hier nicht nötig')) { p.needsHWS = false; return 'NEXUS-Kriterien: ' + escHtml(f); }
+    const positive = flag('spinal') || (isTrauma() && (p.gcs < 15 || p.schmerzLaut || /sht|sturz|schädel|strangulation|polytrauma/i.test(c.diagnosis)));
     p.needsHWS = positive;
-    if (positive) return `NEXUS-Kriterien POSITIV${f ? ' – ' + escHtml(f) : ' (z.B. Bewusstseinsstörung, ablenkende Verletzung, neurologisches Defizit)'}. HWS-Immobilisation indiziert!`;
+    const grund = !f ? '' : f === 'Unauffällig.' ? 'starke Schmerzen lenken ab' : f.replace(/\.$/, '');
+    if (positive) return `NEXUS-Kriterien POSITIV${grund ? ' – ' + escHtml(grund) : ' (z.B. Bewusstseinsstörung, ablenkende Verletzung, neurologisches Defizit)'}. HWS-Immobilisation indiziert!`;
     return 'NEXUS-Kriterien NEGATIV: wach, orientiert, keine Intoxikation, kein Druckschmerz der HWS, keine ablenkende Verletzung.';
 }
 
@@ -799,17 +801,19 @@ function callNA() {
     updateNaBadge(); refreshTab();
 }
 
+const staerkeJetzt = (wert) => { const f = p.activeCase.findings; if (f.OPQRST) f.OPQRST = f.OPQRST.replace(/Stärke: (\d+\/10)/, `Stärke: jetzt ${wert}/10, vorher $1`); };
 const NA_EFFECTS = {
     glucose: () => { p.bz = 110; if (!p.isArrest) p.gcs = 15; p.activeCase.patientSound = ''; currentPatientSound?.pause(); },
     naloxon: () => { if (!p.isArrest) { p.gcs = 14; p.af = 14; p.spo2 = Math.min(97, p.spo2 + 10); } },
     entlastung: () => { p.spo2 = Math.min(96, p.spo2 + 12); p.hr -= 30; p.rr_sys += 25; p.rr_dia += 15; },
     adrenalin: () => { p.spo2 = Math.min(97, p.spo2 + 6); p.rr_sys += 25; p.rr_dia += 12; p.hr -= 10; },
     volumen: () => { p.rr_sys += 15; p.rr_dia += 8; p.hr -= 10; },
-    analgesie: () => { p.activeCase.patientSound = ''; currentPatientSound?.pause(); p.activeCase.findings.NRS = 'Schmerzskala: 3/10 (nach Analgesie durch den Notarzt).'; p.hr -= 8; p.stressFactor = Math.max(1.0, p.stressFactor - 0.5); },
+    analgesie: () => { p.activeCase.patientSound = ''; currentPatientSound?.pause(); p.activeCase.findings.NRS = 'Schmerzskala: 3/10 (nach Analgesie durch den Notarzt).'; staerkeJetzt(3); p.hr -= 8; p.stressFactor = Math.max(1.0, p.stressFactor - 0.5); },
     atropin: () => { if (p.hr < 50) { p.hr += 25; p.rr_sys += 15; } },
     broncho: () => { p.spo2 = Math.min(95, p.spo2 + 5); p.af = Math.max(18, p.af - 6); },
     oedem: () => { p.spo2 = Math.min(95, p.spo2 + 5); p.af = Math.max(20, p.af - 4); p.rr_sys -= 25; p.rr_dia -= 10; },
-    rrsenkung: () => { p.rr_sys -= 30; p.rr_dia -= 15; },
+    rrsenkung: () => { p.rrAbsenkung = 30; }, // langsam im Vitalwerte-Takt, RS-Lektion 22.5
+    kopfdruck: () => { p.activeCase.patientSound = ''; currentPatientSound?.pause(); p.activeCase.findings.NRS = 'Schmerzskala: 4/10 (der Kopfdruck lässt nach, seit der Blutdruck sinkt).'; staerkeJetzt(4); p.stressFactor = Math.max(1.0, p.stressFactor - 0.5); },
     frequenz: () => { p.hr = Math.max(95, p.hr - 45); },
     sedierung: () => { p.hr -= 20; p.rr_sys -= 25; p.rr_dia -= 10; p.activeCase.patientSound = ''; currentPatientSound?.pause(); },
     rea: () => { p.naRea = true; }
@@ -823,7 +827,7 @@ function naArrive(schonDa) {
     addToLog(`🚑 <strong class="ok">${schonDa === true ? 'Der Notarzt ist schon da, er kam während der Reanimation.' : 'Der Notarzt trifft ein.'}</strong> Kurzübergabe an den Notarzt – ${escHtml(c.naText)}`);
     // Verschlechterung stoppt, der Patient stabilisiert sich langsam
     const d = c.baseDecline || {};
-    c.baseDecline = { spo2: Math.max(0, d.spo2 || 0, (d.spo2 || 0) < 0 ? 0.04 : 0), hr: (d.hr || 0) > 0 ? -0.04 : (d.hr || 0) < 0 ? 0.04 : 0, rr: (d.rr || 0) < 0 ? 0.04 : 0, gcs: Math.max(0, d.gcs || 0) };
+    c.baseDecline = { spo2: Math.max(0, d.spo2 || 0, (d.spo2 || 0) < 0 ? 0.04 : 0), hr: (d.hr || 0) > 0 ? -0.04 : (d.hr || 0) < 0 && c.vitals.hr < 60 ? 0.04 : 0, rr: (d.rr || 0) < 0 ? 0.04 : 0, gcs: Math.max(0, d.gcs || 0) };
     (c.naEffects || []).forEach(fx => NA_EFFECTS[fx] && NA_EFFECTS[fx]());
     if (p.isArrest) p.naRea = true;
     p.stressFactor = 1.0;
@@ -855,6 +859,7 @@ setInterval(() => {
     p.spo2 += delta(d.spo2) + ((p.o2Active || p.bvm) ? p.oxygenBoost : 0);
     p.hr += delta(d.hr);
     const rrD = delta(d.rr); p.rr_sys += rrD; p.rr_dia += rrD * 0.7;
+    if (p.rrAbsenkung > 0) { const s = Math.min(0.35, p.rrAbsenkung); p.rrAbsenkung -= s; p.rr_sys -= s; p.rr_dia -= s / 2; }
     if (d.gcs) p.gcs = Math.max(3, Math.min(15, p.gcs + d.gcs));
 
     // Lagerung
@@ -1631,14 +1636,15 @@ function isDepartmentCorrect() {
 }
 function getWeakestCategory() {
     let best = null;
-    Object.keys(XABCDE_CATEGORY_NAMES).forEach(l => { const v = p.evaluation['score' + l]; if (typeof v === 'number' && (!best || v < best.value)) best = { letter: l, name: XABCDE_CATEGORY_NAMES[l], value: v }; });
+    // nur Buchstaben mit eigenen Fehlern: Ein fehlender Notarzt zählt in A bis E gleich und ist keine Schwäche beim Atemweg
+    Object.keys(XABCDE_CATEGORY_NAMES).filter(l => p.evaluation.scoreEvents.some(e => e.letter === l)).forEach(l => { const v = p.evaluation['score' + l]; if (typeof v === 'number' && (!best || v < best.value)) best = { letter: l, name: XABCDE_CATEGORY_NAMES[l], value: v }; });
     return best && best.value < 100 ? best : null;
 }
 
 // Notarzt als einer von mehreren richtigen Wegen (Unterzucker: Glukose in den Mund ODER Notarzt). Dann ist die
 // Nachforderung weder Pflicht noch überflüssig – Lob und Abzug kommen aus der Maßnahme selbst.
 function naAlternative(c) { return c.naRequired ? null : (c.requiredActions || []).find(r => r.tokens.includes('call_nef')) || null; }
-function naIndicationText(c) { return c.naRequired ? 'ja' : naAlternative(c) ? 'je nach Lage' : 'nein'; }
+function naIndicationText(c) { return c.naRequired ? 'ja' : naAlternative(c) ? 'je nach Lage' : 'nicht zwingend'; }
 
 function showEvaluation() {
     const c = p.activeCase, ev = p.evaluation;
@@ -1667,6 +1673,7 @@ function showEvaluation() {
     const score = ev.overallScore;
     const note = score >= 90 ? 'Sehr gut' : score >= 75 ? 'Gut' : score >= 50 ? 'Ausreichend' : 'Nicht bestanden';
     const weakest = getWeakestCategory();
+    const schwaechster = weakest && weakest.value <= Math.min(ev.scoreX, ev.scoreA, ev.scoreB, ev.scoreC, ev.scoreD, ev.scoreE);
     const worst = grouped.slice().sort((a, b) => (b.critical - a.critical) || (b.weight - a.weight))[0];
 
     document.getElementById('eval-list').innerHTML = `
@@ -1692,7 +1699,7 @@ function showEvaluation() {
         ${p.rea ? ReaAnschluss.auswertungHtml() : ''}
         ${errorHtml}
         <div class="eval-block" style="padding:14px; background:rgba(52,152,219,0.1); border-left:4px solid #3498db; border-radius:5px;">
-            ${weakest ? `<p style="margin:0;">📌 Die meisten Punkte hast du bei <strong>${weakest.letter} (${weakest.name})</strong> verloren (${weakest.value}%).</p>` : '<p style="margin:0;">📌 Alle xABCDE-Bereiche vollständig!</p>'}
+            ${schwaechster ? `<p style="margin:0;">📌 Die meisten Punkte hast du bei <strong>${weakest.letter} (${weakest.name})</strong> verloren (${weakest.value}%).</p>` : weakest ? '<p style="margin:0;">📌 Die meisten Punkte kostet ein Fehler, der in allen Bereichen A bis E zählt.</p>' : all.length ? '<p style="margin:0;">📌 Der Abzug gilt für alle Bereiche A bis E.</p>' : '<p style="margin:0;">📌 Alle xABCDE-Bereiche vollständig!</p>'}
             ${worst ? `<p style="margin:8px 0 0;">🎯 Wichtigster Punkt: ${escHtml(worst.text)}</p>` : ''}
         </div>
         ${c.lernziel ? `<div class="eval-block" style="padding:14px; background:rgba(46,204,113,0.08); border-left:4px solid #2ecc71; border-radius:5px;">

@@ -2,7 +2,8 @@
 
 Der neue RS-Simulator liegt unter `public/einsatz/` und ist nach dem Deploy unter
 `https://ornate-chimera-b77016.netlify.app/einsatz/` erreichbar. Der alte Fallbeispiel-Simulator
-(`public/index.html`) liegt noch unter `/`, ist auf der Webseite aber nirgends mehr eingebunden.
+(`public/index.html`) liegt noch im Ordner, ist aber nicht mehr erreichbar: `netlify.toml` leitet `/`,
+`/index.html` und jede unbekannte Adresse nach `/einsatz/` um (302, seit Runde 3 vom 23.12.2026).
 
 ## Verhältnis zum NotSan-Simulator
 
@@ -43,7 +44,7 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
   Polstern in vorgefundener Stellung, Helmabnahme u.a.
 - **Notarzt:** Die Nachforderung ist ein zentraler Bewertungspunkt. Nach ca. 2,5 Minuten trifft der
   Notarzt ein, übernimmt fallabhängig die ärztliche Therapie (z.B. Glukose i.v., Naloxon,
-  Entlastungspunktion, Analgesie) und der Patient stabilisiert sich. Bei 76 der 89 Einsätze ist er Pflicht, siehe
+  Entlastungspunktion, Analgesie) und der Patient stabilisiert sich. Bei 80 der 89 Einsätze ist er Pflicht, siehe
   „Wann der Notarzt Pflicht ist“.
 - **Reanimation:** mit AED (Pads kleben, Analyse, Schock nur wenn empfohlen) in einem eigenen Fenster, siehe
   „Reanimation“. Kinder, Verletzte, Schwangere und Unterkühlte haben noch das bisherige Feld mit Herzdruckmassage
@@ -66,10 +67,10 @@ Pflicht bedeutet `naRequired: true` im Fall. Gezählt am 23.12.2026:
 |---|---|---|
 | Internistisch | 19 | 1: `rs_hypo_int_01` (je nach Lage) |
 | Neurologisch | 15 | 5: `rs_tia_01`, `rs_tga_01`, `rs_psych_01`, `rs_psych_krampf`, `rs_ms_01` |
-| Trauma | 22 | 3: `rs_commotio_01`, `rs_auge_01`, `rs_biss_01` |
-| Pädiatrie | 17 | 3: `rs_misshandlung_01`, `rs_gruenholz_01`, `rs_appendizitis_kind` |
+| Trauma | 24 | 1: `rs_commotio_01` |
+| Pädiatrie | 19 | 1: `rs_misshandlung_01` |
 | Geburt & Gyn | 3 | 1: `rs_gyn_04` |
-| **Zusammen** | **76** | **13** |
+| **Zusammen** | **80** | **9** |
 
 - **Note:** Fehlt der Notarzt bei einem Pflicht-Einsatz, sind höchstens 67 % möglich, kommt der Ruf erst nach mehr als
   5 Minuten, höchstens 88 %. Ohne Pflicht kostet der Ruf nichts, in der Auswertung steht nur ein Hinweis.
@@ -80,7 +81,11 @@ Pflicht bedeutet `naRequired: true` im Fall. Gezählt am 23.12.2026:
   der Bluthochdruck in der Arztpraxis (`rs_rr_01`). Beim Vorhofflimmern im Büro (`rs_vhf_01`) bleibt er Pflicht, das
   Valsalva-Manöver ist gestrichen. Die Psychose in der Fußgängerzone (`rs_psych_01`) bleibt ohne Pflicht: „Polizei
   dazurufen. Notarzt, wenn er sich nicht beruhigen lässt.“
-- **Beim Ändern:** `naRequired`, `fourS.support` und `lernziel` müssen zusammenpassen.
+- **Neu seit Runde 3 (23.12.2026, von Daniel freigegeben):** Pflicht sind auch die vier Einsätze mit starken Schmerzen
+  Metallsplitter im Auge (`rs_auge_01`), Hundebiss (`rs_biss_01`), Grünholzbruch (`rs_gruenholz_01`) und
+  Blinddarmentzündung beim Kind (`rs_appendizitis_kind`). Was der Notarzt laut `naText` tut, wirkt jetzt überall:
+  Schmerz sinkt in Schmerzskala und OPQRST, das Stöhnen hört auf, der Blutdruck fällt langsam in etwa drei Minuten.
+- **Beim Ändern:** `naRequired`, `fourS.support`, `lernziel`, `naText` und `naEffects` müssen zusammenpassen.
 
 ## Reanimation
 
@@ -118,10 +123,11 @@ Bricht ein Patient zusammen, öffnet `js/rs-rea.js` das Fenster aus `rea/`. Übe
 
 ### Zurück zum alten Simulator
 
-Der alte Fallbeispiel-Simulator bleibt unter `https://ornate-chimera-b77016.netlify.app/` erhalten.
+Der alte Fallbeispiel-Simulator liegt weiter im Ordner `public/`. Erreichbar ist er erst wieder, wenn in `netlify.toml`
+die Umleitungen von `/` und `/index.html` herausgenommen sind.
 Seine Fälle (`netlify/functions/case-new.js`) haben noch die alten Notarzt-Regeln. Angeglichen sind dort nur acht
 Lernziele zu Schmerztherapie und Medikamenten.
-Zum Zurückstellen im Code-Embed der Webflow-Seite `/fallbeispiele` wieder diesen Code eintragen
+Danach zum Zurückstellen im Code-Embed der Webflow-Seite `/fallbeispiele` wieder diesen Code eintragen
 und die Seite veröffentlichen:
 
 ```html
