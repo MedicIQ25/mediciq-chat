@@ -91,6 +91,8 @@ window.ReaAnschluss = (() => {
             fall: { titel: 'Kreislaufstillstand', wer: `${alter < 18 ? (w ? 'Jugendliche' : 'Jugendlicher') : w ? 'Frau' : 'Mann'}${alter ? `, ${alter} Jahre` : ''}`,
                 lage: gefunden ? `${w ? 'Sie' : 'Er'} liegt reglos da, als ihr ankommt.` : `Während ihr ${w ? 'sie' : 'ihn'} versorgt, reagiert ${w ? 'sie' : 'er'} plötzlich nicht mehr.`,
                 boden: p.inRTW ? 'fliese' : BODEN[c.sceneCategory], figur: FIGUR[p.figurName] || p.figurName, w, mund: imMund(c), beginn: gefunden ? 'finden' : 'beobachtet', rhythmus: p.rhythm, ursachen,
+                // Im Einsatz ist das Team selbst der RTW und fordert nur den Notarzt nach (auf der Übungsseite kommt es mit dem KTW)
+                selbstRtw: true,
                 // Naloxon nur bei Opiaten, Glukose bei Unterzucker, Kühlen bei Überhitzung, sonst früh melden. Was der RS nicht darf, macht das Notarzt-Team.
                 anders: { intoxikation: c.id === 'rs_opiat_01' ? 'naloxon' : 'melden', kalium: p.bz < 60 ? 'glukose' : null, temperatur: p.temp >= 39 ? 'kuehlen' : null },
                 lageBeleg: !gefunden, verlauf: {}, nefDauer: nefDauer(), ekg: { rhythmus: 'sinus', hf: 84 }, fragen, sehen: befunde(c), sehenSonst: 'Dazu gibt es hier keinen Befund.' },
@@ -103,6 +105,8 @@ window.ReaAnschluss = (() => {
     }
     function eintragen(r) {
         const z = r.zustand, rosc = z.phase === 'rosc', dauerMs = Math.round(z.t * 1000), uhr = ReaKern.uhr;
+        // Was vor der Reanimation am Gesicht saß und jetzt abgenommen wird (für den Satz in der Akte)
+        const ab = z.beatmung && p.o2Active ? p.pendingO2Device || 'Sauerstoffmaske' : '';
         if (!z.ende && !rosc) r.beenden('uebergabe');
         const a = r.auswertung(), erg = { ende: rosc ? 'rosc' : 'uebergabe', dauerMs, schocks: z.schocks, auswertung: a, zugang: z.zugang, sga: z.beatmung === 'sga', kapno: z.kapno != null, geheilt: z.behandelt.filter(b => b.ok).map(b => b.id), protokoll: z.ereignisse.map(x => `[${uhr(x.t)}] ${x.text}`),
             kennzahlen: { druckAnteil: Math.round(r.druckAnteil() * 100), laengstePause: a.laengste, kontrollen: z.kontrollen, hilfe: !!r.hilfe },
@@ -127,12 +131,14 @@ window.ReaAnschluss = (() => {
         if (z.mundFrei != null) { if (z.mundT != null && imMund(p.activeCase)) markDone('absaugen'); p.mouthCleared = true; }
         if (z.vorbereitet != null || z.zugang) markDone('iv_vorbereiten');
         if (z.beatmung) { p.ventilated = true; p.mouthCleared = true; markDone('o2_applied'); markDone('bvm'); }
+        // Der Beutel löst Sauerstoffbrille und Maske ab, wie bei der Maßnahme „Beatmungsbeutel“ im Einsatz (startBVM)
+        if (z.beatmung) { ['layer-o2-brille', 'layer-o2-maske', 'layer-o2-reservoir'].forEach(hideLayer); p.o2Active = false; }
         // Was im Fenster untersucht wurde, gilt auch im Einsatz
         const B = z.befunde;
         [[B.blutung, 'X-Check', 'blutungsraeume'], [B.lunge, 'Lunge'], [B.haut, 'hautstatus', 'Neuro'], [B.werte, 'BZ', 'temperatur']].forEach(([da, ...tokens]) => { if (da) tokens.forEach(t => markDone(t)); });
         if (B.werte) { p.discovered.bz = true; p.discovered.temp = true; }
         p.shocksDelivered = z.schocks;
-        addToLog(`<strong>Reanimation</strong>: ${erg.kurztext} <details><summary>Reanimationsprotokoll ansehen</summary>${protokollHtml(erg)}</details>`);
+        addToLog(`<strong>Reanimation</strong>: ${erg.kurztext}${ab ? ` ${ab} abgenommen, beatmet wird mit Sauerstoff.` : ''} <details><summary>Reanimationsprotokoll ansehen</summary>${protokollHtml(erg)}</details>`);
         // 3. Weiter
         if (rosc) { triggerROSC(); p.hr = 84; if (z.beatmung) { p.bvm = true; p.oxygenBoost = 1.5; showLayer('patient-bvm'); } }
         else acknowledgeCaseEnd(z.nef.da != null || p.naOnScene ? '' : 'Das Team reanimiert weiter, bis der Notarzt da ist. Dein Einsatz endet hier mit der Übergabe.');

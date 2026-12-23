@@ -66,7 +66,8 @@ const AUFGABEN = {
     sehen:       { name: 'Nachsehen', du: 'du siehst nach', er: 'sieht nach', patient: true },
     behandeln:   { name: 'Ursache behandeln', du: 'du behandelst', er: 'behandelt', patient: true }
 };
-// Rettungssanitäter sind hier immer als Erste und zu zweit da, deshalb rufen sie RTW und Notarzt
+// Auf der Übungsseite sind Rettungssanitäter mit dem KTW als Erste und zu zweit da, deshalb rufen sie RTW und Notarzt.
+// Im Einsatz-Simulator sind sie selbst der RTW (fall.selbstRtw): Dort gelten die Sätze aus AUFGABEN.notruf.
 const NOTRUF_RS = { name: 'RTW und Notarzt rufen', ich: 'Ich fordere RTW und Notarzt nach.', an: '{n}, RTW und Notarzt nachfordern!', ok: 'RTW und Notarzt. Mache ich.', fertig: 'Leitstelle: „Verstanden. RTW und Notarzt sind unterwegs.“' };
 
 // In Ländern mit fester Energie bleibt sie gleich, nur die Pads wandern

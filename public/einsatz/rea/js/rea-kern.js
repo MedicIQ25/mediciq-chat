@@ -37,6 +37,8 @@ function neu(o) {
     const verlauf = fall.verlauf || {};
     const hilfe = !!o.hilfe;
     const rs = o.rolle === 'rs';
+    // Auf der Übungsseite kommen Rettungssanitäter mit dem KTW und rufen RTW und Notarzt. Im Einsatz-Simulator sind sie selbst der RTW (fall.selbstRtw).
+    const rtwRufen = rs && !fall.selbstRtw;
     const aed = rs || o.geraet === 'aed';
     const regel = D.LAENDER[o.land] || D.LAND_SONST;
     const landBekannt = !!D.LAENDER[o.land] && o.land !== 'Hamburg';
@@ -112,7 +114,7 @@ function neu(o) {
     const REIHENFOLGE = ['kollege', 'nef', 'ich', 'na'];
     const nurAb = (typ, extra) => typ === 'behandeln' ? ursache(extra).nur : D.AUFGABEN[typ].nur;
     const darf = (p, typ, extra) => { const n = nurAb(typ, extra); return !n || (n === 'arzt' ? p.beruf === 'arzt' : p.beruf !== 'rs'); };
-    const saetze = (typ, extra) => typ === 'sehen' ? sehen(extra) : typ === 'behandeln' ? Object.assign({}, ursache(extra), extra === RICHTIG[0] ? fall.tun : null) : typ === 'notruf' ? fall.notruf || (rs ? D.NOTRUF_RS : D.AUFGABEN.notruf) : typ === 'vektor' && regel.energieFest ? Object.assign({}, D.AUFGABEN.vektor, D.VEKTOR_FEST) : D.AUFGABEN[typ];
+    const saetze = (typ, extra) => typ === 'sehen' ? sehen(extra) : typ === 'behandeln' ? Object.assign({}, ursache(extra), extra === RICHTIG[0] ? fall.tun : null) : typ === 'notruf' ? fall.notruf || (rtwRufen ? D.NOTRUF_RS : D.AUFGABEN.notruf) : typ === 'vektor' && regel.energieFest ? Object.assign({}, D.AUFGABEN.vektor, D.VEKTOR_FEST) : D.AUFGABEN[typ];
     const fuelle = (text, name, extra) => (text || '').replace('{n}', name).replace('{x}', extra);
     const freie = () => z.personen.filter(p => p.id !== z.drueckt && !p.aufgabe);
     function wer(typ, extra) {
@@ -369,7 +371,7 @@ function neu(o) {
         if (z.nef.ankunft != null && z.nef.da == null && z.t >= z.nef.ankunft && !z.stopp && !z.schockWartet && z.phase === 'druecken') {
             z.nef.da = rund(z.t);
             teamDa();
-            log('Das NEF ist da: die Notärztin und Kim. ' + (rs ? 'Der RTW kommt gleich nach.' : 'Jetzt seid ihr zu viert.'), 'gut');
+            log('Das NEF ist da: die Notärztin und Kim. ' + (rtwRufen ? 'Der RTW kommt gleich nach.' : 'Jetzt seid ihr zu viert.'), 'gut');
             z.uebergabe = { offen: true, seit: z.t };
             verteile();
         }
@@ -545,7 +547,7 @@ function neu(o) {
         const flimmern = z.rhythmus === 'VF' ? 'Das Zittern ist Kammerflimmern.' : 'Das ist eine ventrikuläre Tachykardie ohne Puls.';
         switch (a) {
             case 'atmung':
-                if (z.nef.gerufen == null && !laeuft('notruf')) return { id: 'notrufVorher', satz: 'Warte, ruf erst ' + (rs ? 'RTW und Notarzt' : 'den Notarzt') + '.', lehre: 'Keine Reaktion heißt: sofort ' + (rs ? 'RTW und Notarzt' : 'den Notarzt') + ' rufen, noch vor der Atemkontrolle.' };
+                if (z.nef.gerufen == null && !laeuft('notruf')) return { id: 'notrufVorher', satz: 'Warte, ruf erst ' + (rtwRufen ? 'RTW und Notarzt' : 'den Notarzt') + '.', lehre: 'Keine Reaktion heißt: sofort ' + (rtwRufen ? 'RTW und Notarzt' : 'den Notarzt') + ' rufen, noch vor der Atemkontrolle.' };
                 return einwand('bvm');
             case 'bvm':                      // auch vor der Beatmung: erst muss der Mund frei sein
                 if (z.mundT == null) return { id: 'mundVorher', satz: 'Warte, sieh erst in den Mund.', lehre: 'Bevor du die Atmung prüfst oder beatmest, siehst du in den Mund.' };
@@ -554,7 +556,7 @@ function neu(o) {
                 if (z.phase !== 'erkennen' || z.atemcheck || z.bewahrt.some(b => b.id === 'ungeprueft')) return null;       // nur einmal aufhalten: Drücken ist nie falsch
                 const teile = [];
                 if (z.angesprochen == null) teile.push('ansprechen');
-                if (z.nef.gerufen == null && !laeuft('notruf')) teile.push((rs ? 'RTW und Notarzt' : 'den Notarzt') + ' rufen');
+                if (z.nef.gerufen == null && !laeuft('notruf')) teile.push((rtwRufen ? 'RTW und Notarzt' : 'den Notarzt') + ' rufen');
                 if (z.mundT == null) teile.push('in den Mund sehen'); else if (mundVoll() && !laeuft('absaugen')) teile.push('absaugen');
                 return { id: 'ungeprueft', satz: 'Warte. Erst ' + (teile.length ? teile.join(', ') + ' und die Atmung prüfen.' : 'die Atmung prüfen, höchstens 10 Sekunden.'), lehre: 'Vor dem ersten Druck prüfst du die Atmung, höchstens 10 Sekunden.' };
             }
@@ -760,7 +762,7 @@ function neu(o) {
             const pruefen = () => R('atemurteil', 'Schau höchstens 10 Sekunden hin. Im Zweifel: drücken.', 'nicht');
             if (z.atemcheck && !z.atemurteil) return pruefen();          // die Atemkontrolle läuft schon
             if (z.angesprochen == null) return R('ansprechen', 'Sprich die Person laut an und rüttle an den Schultern.');
-            if (z.nef.gerufen == null && !laeuft('notruf')) return R('notruf', 'Keine Reaktion: Ruf sofort ' + (rs ? 'RTW und Notarzt' : 'den Notarzt') + '.');
+            if (z.nef.gerufen == null && !laeuft('notruf')) return R('notruf', 'Keine Reaktion: Ruf sofort ' + (rtwRufen ? 'RTW und Notarzt' : 'den Notarzt') + '.');
             if (!z.atemcheck) {
                 if (laeuft('mund')) return R('warten', 'Erbrochenes, Blut, lose Zähne?');
                 if (laeuft('absaugen')) return R('warten', 'Saug nur ab, was du siehst. Dann prüfst du die Atmung.');
@@ -854,7 +856,7 @@ function neu(o) {
         const rang = { gut: 2, mittel: 1, schlecht: 0 };
         const ende = z.rosc != null ? z.rosc : z.t;
         const regulaer = z.rosc != null || !!(z.ende && z.ende.grund === 'zeit');      // sonst hat der Schüler vorher beendet
-        const ihn = fall.w ? 'sie' : 'ihn', wen = rs ? 'RTW und Notarzt' : 'den Notarzt';
+        const ihn = fall.w ? 'sie' : 'ihn', wen = rtwRufen ? 'RTW und Notarzt' : 'den Notarzt';
         let stufe, t, offen;
         const neu = () => { stufe = 'gut'; t = []; offen = false; };
         const senke = s => { if (rang[s] < rang[stufe]) stufe = s; };
@@ -886,8 +888,8 @@ function neu(o) {
         else if (z.atemcheck && z.mundT > rund(z.atemcheck.seit)) minus('mittel', 29, 'In den Mund hast du erst nach der Atemkontrolle gesehen. Der Blick in den Mund kommt davor.', 0);
         else if (z.atemcheck && fall.mund && (z.mundFrei == null || z.mundFrei > z.atemcheck.seit)) minus('mittel', 33, fall.mund + ' Das saugst du ab, bevor du den Kopf überstreckst und die Atmung prüfst.', 0);
         if (H('atmungLang')) minus('mittel', 35, H('atmungLang').text, H('atmungLang').t);
-        const Wen = rs ? 'RTW und Notarzt' : 'Den Notarzt';
-        if (z.nef.gerufen == null) minus('schlecht', 85, (rs ? 'RTW und Notarzt wurden' : 'Der Notarzt wurde') + ' nicht gerufen. Der Notruf gehört ganz an den Anfang, noch vor die Atemkontrolle.', 0);
+        const Wen = rtwRufen ? 'RTW und Notarzt' : 'Den Notarzt';
+        if (z.nef.gerufen == null) minus('schlecht', 85, (rtwRufen ? 'RTW und Notarzt wurden' : 'Der Notarzt wurde') + ' nicht gerufen. Der Notruf gehört ganz an den Anfang, noch vor die Atemkontrolle.', 0);
         else if (z.nef.gerufen > 90) minus('mittel', 45, Wen + ' hast du erst nach ' + uhr(z.nef.gerufen) + ' Minuten gerufen. Der Notruf gehört ganz an den Anfang.', 0);
         else if (z.atemcheck && z.atemcheck.ohneNotruf) minus('mittel', 35, Wen + ' hast du erst nach der Atemkontrolle gerufen. Ruf sofort, wenn keine Reaktion da ist.', 0);
         aufgehalten(['notrufVorher'], 28); aufgehalten(['mundVorher', 'mundVoll'], 26); if (z.atemcheck) aufgehalten(['ungeprueft'], 27);
@@ -978,7 +980,11 @@ function neu(o) {
         else {
             t.push(z.tubus != null ? 'Beatmet mit Beutel und Maske, danach ' + (z.sgaT < z.tubus ? 'über eine Atemwegshilfe und zuletzt ' : '') + 'über den Tubus der Notärztin.' : z.beatmung === 'sga' ? 'Beatmet mit Beutel und Maske, danach über eine Atemwegshilfe.' : 'Beatmet mit Beutel und Maske.');
             if (z.beatmungT > 180) minus('mittel', 44, 'Die Beatmung begann erst nach ' + uhr(z.beatmungT) + ' Minuten.', z.ersteKompression);
-            if (!rs && z.kapno == null && (regulaer || z.t - z.beatmungT > 240)) minus('mittel', 47, 'Die Kapnographie fehlte. Sie ist Pflicht und zeigt dir, wie gut ihr drückt.', z.beatmungT);
+            // Rheinland-Pfalz (S. 7 und 35) verlangt die Kapnographie erst mit einer Atemwegshilfe: ohne sie nur ein Hinweis
+            if (!rs && z.kapno == null && (regulaer || z.t - z.beatmungT > 240)) {
+                if (regel.atemwegBeiBedarf && z.beatmung !== 'sga') t.push('Miss auch dabei das CO₂ (Kapnographie). Es zeigt dir, wie gut ihr drückt.');
+                else minus('mittel', 47, 'Die Kapnographie fehlte. Sie ist Pflicht und zeigt dir, wie gut ihr drückt.', z.beatmungT);
+            }
             if (!rs && z.beatmung !== 'sga' && z.t > 600) { if (regel.atemwegBeiBedarf) t.push('In deinem Bundesland kommt eine Atemwegshilfe nur dazu, wenn ihr so nicht gut beatmen könnt.'); else minus('mittel', 24, 'Eine Atemwegshilfe fehlte. Damit könnt ihr ohne Pause drücken.', z.beatmungT); }
         }
         zeile('atemweg', 'Atemweg und Beatmung', { lektion: rs ? 'rs15' : '5.7' });

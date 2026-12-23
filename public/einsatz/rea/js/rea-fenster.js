@@ -288,7 +288,7 @@ function oeffnen(o) {
         const titel = lage === 'pause' ? (misst ? 'AED misst' : pulsda ? (r.aed ? 'Atmet wieder' : 'Puls ist da') : 'PAUSE') : lage === 'rosc' ? 'Kreislauf ist da' : z.drueckt ? verb(z.drueckt) : 'Erkennen';
         setze(el.kopf, kn('raus', null, 'rea-rund', ic('zu'), ' aria-label="' + (o.einsatz ? 'Reanimation' : 'Übung') + ' beenden"') +
             '<div class="rea-lage"><strong>' + titel + '</strong><span data-l="lage"></span></div>' +
-            (ruf ? kn('tu', 'notruf', 'rea-ruf' + (rat && rat.aktion === 'notruf' ? ' ist-dran' : ''), r.rs ? 'Hilfe<br>rufen' : 'Notarzt<br>rufen', ' aria-label="' + (r.rs ? 'RTW und Notarzt' : 'Notarzt') + ' nachfordern"') : '') +
+            (ruf ? kn('tu', 'notruf', 'rea-ruf' + (rat && rat.aktion === 'notruf' ? ' ist-dran' : ''), r.rs && !r.fall.selbstRtw ? 'Hilfe<br>rufen' : 'Notarzt<br>rufen', ' aria-label="' + (r.rs && !r.fall.selbstRtw ? 'RTW und Notarzt' : 'Notarzt') + ' nachfordern"') : '') +
             (o.vorfuehrung ? kn('selbst', null, 'rea-selbst', 'Selbst machen', ' aria-label="Vorführung beenden und ab hier selbst weitermachen"') : '') +
             '<div class="rea-uhr"><b data-l="uhr"></b><span data-l="raffer"></span></div>' + kn('ton', null, 'rea-rund', ic(stumm ? 'stumm' : 'ton'), ' aria-label="Ton ' + (stumm ? 'einschalten' : 'ausschalten') + '"'));
         live(el.kopf, 'lage', lage === 'pause' ? (misst ? 'Hände weg' : pulsda ? '' : Math.floor(sek) + (o.vorfuehrung ? ' Sekunden' : ' s, niemand drückt')) : z.drueckt ? ui.zahl || '' : lage === 'erkennen' ? (z.atemcheck && !z.atemurteil ? 'Atmung: ' + Math.floor(z.t - z.atemcheck.seit) + ' s' : r.fall.ort || '') : '');
