@@ -98,8 +98,25 @@ function drawCase(cat) {
     deck = deck.filter(id => cases.some(c => c.id === id));
     if (!deck.length) deck = neuerStapel(cases);
     const id = deck.pop();
+    // Stapel leer: gleich neu mischen, aber nicht ausgerechnet mit dem eben gezogenen Fall beginnen (wie im
+    // NotSan-Simulator). Getauscht wird innerhalb der Kernfälle, damit die Reihenfolge Kern → Bonus bleibt.
+    if (!deck.length) {
+        deck = neuerStapel(cases);
+        const oben = deck.length - 1, kern = Math.max(0, deck.findIndex(x => !RS_BONUS_FAELLE.has(x)));
+        if (deck[oben] === id) [deck[kern], deck[oben]] = [deck[oben], deck[kern]];
+    }
     storageSet(key, JSON.stringify(deck));
     return cases.find(c => c.id === id) || cases[0];
+}
+// Ein über die Adresse gestarteter Fall (?fall=…) gilt als gespielt: Er kommt aus dem Stapel, damit
+// „Neuen Einsatz starten“ danach wirklich einen anderen Fall bringt.
+function takeFromDeck(cat, id) {
+    const key = 'mediciq_rs_deck_' + cat;
+    let deck = [];
+    try { deck = JSON.parse(storageGet(key) || '[]'); } catch (e) { deck = []; }
+    deck = deck.filter(x => x !== id);
+    if (!deck.length) deck = neuerStapel(scenarioDB[cat]).filter(x => x !== id);
+    storageSet(key, JSON.stringify(deck));
 }
 
 function pickCategory(cat) {
@@ -115,6 +132,7 @@ function startMission(forcedCaseId) {
     if (forcedCaseId) caseObj = getAllCases().find(c => c.id === forcedCaseId) || null;
     if (!caseObj) caseObj = drawCase(cat);
     const activeCat = forcedCaseId ? (getAllCases().find(c => c.id === forcedCaseId)?.category || cat) : cat;
+    if (caseObj.id === forcedCaseId) takeFromDeck(activeCat, forcedCaseId);
     const c = JSON.parse(JSON.stringify(caseObj));
     const [sys, dia] = String(c.vitals.rr).split('/').map(n => parseInt(n, 10));
 
@@ -162,6 +180,7 @@ function startMission(forcedCaseId) {
 
     // Geburt & Gyn: eigener Maßnahmen-Tab und Fallablauf (rs-geburt.js)
     document.getElementById('tab-geburt')?.classList.toggle('hidden', !isGyn());
+    if (window.ReaAnschluss) ReaAnschluss.zuruecksetzen();
     if (isGyn() && typeof gynStart === 'function') gynStart(c);
 
     document.getElementById('setup-area').classList.add('hidden');
@@ -796,11 +815,12 @@ const NA_EFFECTS = {
     rea: () => { p.naRea = true; }
 };
 
-function naArrive() {
+// schonDa: Er kam während der Reanimation, der Eintrag folgt erst danach (rs-rea.js)
+function naArrive(schonDa) {
     if (p.naOnScene) return;
     p.naOnScene = true;
     const c = p.activeCase;
-    addToLog(`🚑 <strong class="ok">Der Notarzt trifft ein.</strong> Kurzübergabe an den Notarzt – ${escHtml(c.naText)}`);
+    addToLog(`🚑 <strong class="ok">${schonDa === true ? 'Der Notarzt ist schon da, er kam während der Reanimation.' : 'Der Notarzt trifft ein.'}</strong> Kurzübergabe an den Notarzt – ${escHtml(c.naText)}`);
     // Verschlechterung stoppt, der Patient stabilisiert sich langsam
     const d = c.baseDecline || {};
     c.baseDecline = { spo2: Math.max(0, d.spo2 || 0, (d.spo2 || 0) < 0 ? 0.04 : 0), hr: (d.hr || 0) > 0 ? -0.04 : (d.hr || 0) < 0 ? 0.04 : 0, rr: (d.rr || 0) < 0 ? 0.04 : 0, gcs: Math.max(0, d.gcs || 0) };
@@ -979,6 +999,7 @@ function triggerArrest(forcedRhythm) {
     p.arrestStartTime = Date.now();
     const wer = patientWord();
     addToLog(`🚨 <span class="critical">${wer.charAt(0).toUpperCase() + wer.slice(1)} ist bewusstlos, atmet nicht normal – HERZ-KREISLAUF-STILLSTAND!</span>`);
+    if (window.ReaAnschluss && ReaAnschluss.starten()) return updateUI(); // Reanimation im eigenen Fenster (rs-rea.js)
     const hint = document.getElementById('rea-hint');
     if (hint) hint.textContent = isPaed()
         ? 'Kind/Säugling: 5 initiale Beatmungen, dann 15:2 · AED mit Kinder-Pads/-Modus · Notarzt nachfordern!'
@@ -1157,11 +1178,12 @@ function showCaseEndModal() {
         <p>${naLine}</p>`;
     document.getElementById('case-end-modal')?.classList.remove('hidden');
 }
-function acknowledgeCaseEnd() {
+function acknowledgeCaseEnd(satz) {
     document.getElementById('case-end-modal')?.classList.add('hidden');
-    addToLog(`🏥 <strong>Übergabe der Reanimation an den Notarzt.</strong> Weiter mit der strukturierten Übergabe (🤝 Übergabe).`);
+    addToLog(satz ? `<strong>${satz}</strong>` : `🏥 <strong>Übergabe der Reanimation an den Notarzt.</strong> Weiter mit der strukturierten Übergabe (🤝 Übergabe).`);
     p.reaHandedOver = true;
     p.isArrest = false; p.helperHDM = false; p.playerHDM = false; p.helperVent = false; p.playerVent = false;
+    p.hr = 0; p.spo2 = 0; p.af = 0; p.rr_sys = 0; p.rr_dia = 0; // ohne Kreislauf: Die Wirkung des Notarztes darf keine Werte erfinden
     ['layer-hdm', 'layer-vent'].forEach(hideLayer);
     document.getElementById('arrest-hud')?.classList.add('hidden');
     document.getElementById('tab-rea')?.classList.add('hidden');
@@ -1515,7 +1537,7 @@ function buildScoreEvents() {
     // C
     if (!disc.hr && !p.hadArrest) push('Puls/Herzfrequenz nicht erhoben.', 30, 'C');
     if (!disc.rr && !p.hadArrest) push('Blutdruck nicht gemessen.', 30, 'C');
-    if (c.vitals.stemi && p.evaluation.ekgTime && (p.evaluation.ekgTime - p.evaluation.startTime) > 10 * 60000) push('12-Kanal-EKG bei V.a. Herzinfarkt zu spät (> 10 min).', 20, 'C');
+    if (c.vitals.stemi && p.evaluation.ekgTime && (p.evaluation.ekgTime - p.evaluation.startTime - (p.evaluation.reaDauerMs || 0)) > 10 * 60000) push('12-Kanal-EKG bei V.a. Herzinfarkt zu spät (> 10 min).', 20, 'C');
 
     // D
     if (!disc.gcs && !p.hadArrest) push('GCS nicht erhoben.', 30, 'D');
@@ -1534,7 +1556,8 @@ function buildScoreEvents() {
     if (p.evaluation.rtwWithOpenBleeding) push('In den RTW verlegt, obwohl die kritische Blutung noch nicht versorgt war.', 30, 'SZENE');
 
     // Reanimation
-    if (p.hadArrest) {
+    if (p.rea) ReaAnschluss.bewerten(push);
+    else if (p.hadArrest) {
         if (p.evaluation.hdmStartDelay === null || p.evaluation.hdmStartDelay === undefined) push('Reanimation: Herzdruckmassage nie begonnen!', 80, 'C', true);
         else if (p.evaluation.hdmStartDelay > 30) push(`Reanimation: Herzdruckmassage erst nach ${Math.round(p.evaluation.hdmStartDelay)} s begonnen.`, 25, 'C');
         if (!p.pads) push('Reanimation: AED-Pads nicht geklebt.', 40, 'C', true);
@@ -1590,7 +1613,8 @@ function finishMission() {
                     gesamt: ev.overallScore,
                     fallId: p.activeCase.id, kategorie: p.activeCategory, diagnose: p.activeCase.diagnosis,
                     dauerSekunden: Math.round(elapsedSec()),
-                    fehlerLog: fehlerLog.length ? fehlerLog : ['Keine Fehler im Protokoll verzeichnet.']
+                    fehlerLog: fehlerLog.length ? fehlerLog : ['Keine Fehler im Protokoll verzeichnet.'],
+                    ...(p.rea ? { rea: ReaAnschluss.kurz() } : {})
                 }
             }, '*');
         } catch (e) { console.error('Ergebnis konnte nicht gesendet werden:', e); }
@@ -1611,14 +1635,20 @@ function getWeakestCategory() {
     return best && best.value < 100 ? best : null;
 }
 
+// Notarzt als einer von mehreren richtigen Wegen (Unterzucker: Glukose in den Mund ODER Notarzt). Dann ist die
+// Nachforderung weder Pflicht noch überflüssig – Lob und Abzug kommen aus der Maßnahme selbst.
+function naAlternative(c) { return c.naRequired ? null : (c.requiredActions || []).find(r => r.tokens.includes('call_nef')) || null; }
+function naIndicationText(c) { return c.naRequired ? 'ja' : naAlternative(c) ? 'je nach Lage' : 'nein'; }
+
 function showEvaluation() {
     const c = p.activeCase, ev = p.evaluation;
     const positives = [];
+    const naWeg = naAlternative(c);
     if (isDiagnosisCorrect()) positives.push(`✅ <strong class="ok">Verdachtsdiagnose korrekt:</strong> ${escHtml(ev.selectedDiagnosis)}`);
     if (isDepartmentCorrect()) positives.push(`✅ <strong class="ok">Zielklinik passend:</strong> ${escHtml(ev.selectedDepartment)}`);
     if (c.naRequired && p.naCalled) positives.push('✅ Notarzt-Indikation erkannt und nachgefordert.');
-    if (!c.naRequired && !p.naCalled) positives.push('✅ Richtig eingeschätzt: kein Notarzt erforderlich.');
-    if (!c.naRequired && p.naCalled) positives.push('ℹ️ Notarzt nachgefordert, obwohl hier keine zwingende Indikation bestand (vertretbar, bindet aber Ressourcen).');
+    if (!c.naRequired && !p.naCalled && (!naWeg || reqFulfilled(naWeg))) positives.push('✅ Richtig eingeschätzt: kein Notarzt erforderlich.');
+    if (!c.naRequired && p.naCalled && !naWeg) positives.push('ℹ️ Notarzt nachgefordert, obwohl hier keine zwingende Indikation bestand (vertretbar, bindet aber Ressourcen).');
     (c.requiredActions || []).forEach(r => { if (reqFulfilled(r)) positives.push(`✅ ${escHtml(r.text)}`); });
 
     const grouped = [];
@@ -1659,6 +1689,7 @@ function showEvaluation() {
                 ${e.critical ? '<span class="crit-badge">⚠️ Für diesen Fall entscheidend</span>' : ''}
                 <span style="${e.critical ? 'font-weight:bold;' : ''}">${escHtml(e.text)} <span style="color:#888; font-size:0.8rem; font-weight:normal;">(-${e.weight})</span></span></p>`).join('') || '<p class="ok">Keine offenen Punkte 🎉</p>'}
         </div>
+        ${p.rea ? ReaAnschluss.auswertungHtml() : ''}
         ${errorHtml}
         <div class="eval-block" style="padding:14px; background:rgba(52,152,219,0.1); border-left:4px solid #3498db; border-radius:5px;">
             ${weakest ? `<p style="margin:0;">📌 Die meisten Punkte hast du bei <strong>${weakest.letter} (${weakest.name})</strong> verloren (${weakest.value}%).</p>` : '<p style="margin:0;">📌 Alle xABCDE-Bereiche vollständig!</p>'}
@@ -1666,13 +1697,16 @@ function showEvaluation() {
         </div>
         ${c.lernziel ? `<div class="eval-block" style="padding:14px; background:rgba(46,204,113,0.08); border-left:4px solid #2ecc71; border-radius:5px;">
             <h4 style="margin:0 0 6px; color:#2ecc71;">📖 Musterlösung / Lernziel</h4><p style="margin:0; line-height:1.5;"><strong>${escHtml(c.diagnosis)}:</strong> ${escHtml(c.lernziel)}</p>
-            <p style="margin:8px 0 0; color:#aaa; font-size:0.85rem;">Notarzt-Indikation: ${c.naRequired ? 'ja' : 'nein'} · Zielklinik: ${escHtml(c.department)}</p></div>` : ''}
+            <p style="margin:8px 0 0; color:#aaa; font-size:0.85rem;">Notarzt-Indikation: ${naIndicationText(c)} · Zielklinik: ${escHtml(c.department)}</p></div>` : ''}
         <p style="color:#777; font-size:0.78rem; margin:0 0 10px;">Hinweis: Lehraussagen deiner Rettungsdienstschule und regionale Vorgaben haben Vorrang.</p>`;
 
     document.getElementById('eval-footer').innerHTML = `
         <div class="eval-buttons">
-            <button class="pdf-btn" onclick="exportPDF()">📄 Als PDF exportieren</button>
-            <button class="restart-btn" onclick="restartSimulator()">Neuen Einsatz starten</button>
+            <div style="display:flex; gap:12px; flex:1 1 auto;">
+                <button class="pdf-btn" style="width:auto; flex:1 1 auto; padding:14px 8px; font-size:1rem;" onclick="exportPDF()">📄 Als PDF exportieren</button>
+                <button class="pdf-btn" style="width:auto; flex:1 1 auto; padding:14px 8px; font-size:1rem; background:#34495e; white-space:nowrap;" onclick="repeatCase()">Noch einmal</button>
+            </div>
+            <button class="restart-btn" style="width:auto; flex:1 1 auto; padding:14px 16px;" onclick="restartSimulator()">Neuen Einsatz starten</button>
         </div>
         ${weakest ? `<button class="focus-btn" onclick="startNextFocusCase('${weakest.letter}', '${escJs(weakest.name)}')">🎯 Nächster Fall zu deiner Schwachstelle: ${weakest.letter} – ${weakest.name}</button>` : ''}`;
     document.getElementById('eval-modal')?.classList.remove('hidden');
@@ -1681,6 +1715,13 @@ function showEvaluation() {
 function restartSimulator() {
     storageSet('mediciq_rs_last_category', p.activeCategory || 'intern');
     location.reload();
+}
+// „Noch einmal“: derselbe Einsatz von vorn. Die Fallnummer kommt dafür kurz in die Adresse; nach dem Start
+// nimmt rs-ui.js sie wieder heraus (removeCaseFromUrl).
+function repeatCase() {
+    const params = new URLSearchParams(location.search);
+    params.set('fall', p.activeCase.id);
+    location.replace(location.pathname + '?' + params.toString() + location.hash);
 }
 function startNextFocusCase(letter, name) {
     storageSet('mediciq_rs_next_focus', JSON.stringify({ category: p.activeCategory || 'intern', letter, name }));

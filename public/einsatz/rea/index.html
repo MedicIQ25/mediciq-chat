@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de" data-rolle="rs" data-thema="dunkel">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reanimation üben · medicIQ</title>
+<meta name="description" content="Reanimation Schritt für Schritt üben: drücken, beatmen, AED, Übergabe an das Notarzt-Team. Für Rettungssanitäter.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="rea-fenster.css">
+<link rel="stylesheet" href="rea-ueben.css">
+</head>
+<body>
+<!-- Übungsseite zur Reanimation, erreichbar über „Reanimation üben“ auf der Startseite des Simulators.
+     Dieselben Dateien öffnet der Simulator mitten im Einsatz (js/rs-rea.js). Aufbau: docs/einsatz-simulator-rs.md -->
+<main class="start">
+  <div class="leiste">
+    <a class="zurueck" href="../index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5.5 4.5 12l6.5 6.5"/></svg>Zum Simulator</a>
+  </div>
+  <h1>Reanimation üben</h1>
+  <p class="ein">Du führst das Team. Du entscheidest, Alex packt mit an. Eine Übung dauert am Handy oder PC 3 bis 5 Minuten.</p>
+  <div class="wahl">
+    <div><b>Schwierigkeit</b><div class="teil"><button type="button" data-hilfe="1">Mit Hilfe</button><button type="button" data-hilfe="0">Wie in der Prüfung</button></div><p id="hilfetext"></p></div>
+    <div id="landfeld"><b><label for="land">Bundesland</label></b><select id="land"></select><p>Die Regeln sind nicht überall gleich, zum Beispiel beim Adrenalin.</p></div>
+  </div>
+  <div id="szenen"></div>
+  <h2 class="regelkopf">So läuft es ab</h2>
+  <ol class="regeln" id="regeln"></ol>
+</main>
+<div id="buehne" hidden></div>
+<script src="js/ekg-signal.js"></script>
+<script src="js/rea-daten.js"></script>
+<script src="js/rea-kern.js"></script>
+<script src="js/rea-fenster.js"></script>
+<script src="js/rea-ueben.js"></script>
+</body>
+</html>

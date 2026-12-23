@@ -235,12 +235,12 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Kopfschmerz/Hoher Blutdruck. Weiblich, 50J, ca. 70 kg. Einsatzort: Arztpraxis (Warteraum).",
             story: "Die Arzthelferin ruft euch. Frau Berg (50) klagt über massiven Kopfdruck und Nasenbluten.",
             intro: "Mein Kopf platzt gleich... und es blutet so aus der Nase. Mir ist ganz schwindelig.",
-            fourS: { scene: "Arzthelferin hat Patientin Papiertücher gegeben (blutig).", safety: "Keine Gefahr.", situation: "1 Patientin.", support: "NA nur bei nicht kontrollierbarem RR oder neurologischen Symptomen." },
+            fourS: { scene: "Arzthelferin hat Patientin Papiertücher gegeben (blutig).", safety: "Keine Gefahr erkennbar.", situation: "1 Patientin.", support: "Notarzt nachfordern: sehr hoher Blutdruck mit starkem Kopfschmerz, Schwindel und Nasenbluten." },
             sampler: { S: "Kopfschmerz (Stirn), Epistaxis (Nasenbluten), Ohrensausen", A: "Penicillin", M: "Candesartan (heute vergessen)", P: "Arterielle Hypertonie", L: "Kaffee", E: "Stress im Wartezimmer", R: "Tabletten-Non-Compliance" },
             vitals: { hr: 88, spo2: 97, af: 16, rr: "210/120", bz: 95, temp: 36.9, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Hypertoner Notfall / Hypertensive Krise",
             department: "Innere Medizin / Notaufnahme",
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -264,7 +264,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Vor 30 min<br><strong>P</strong> – Provokation/Linderung: Licht/Lärm stört<br><strong>Q</strong> – Qualität: Pochend, drückend<br><strong>R</strong> – Region/Ausstrahlung: Ganze Stirn<br><strong>S</strong> – Stärke: 7/10<br><strong>T</strong> – Zeitverlauf: Zunehmend",
                 ekg: "Sinusrhythmus, unauffällig."
             },
-            lernziel: "Oberkörper hoch, Beruhigen, Vitalwerte, ggf. NA bei neurologischen Ausfällen."
+            lernziel: "Oberkörper hoch, Beruhigen, Vitalwerte, Notarzt nachfordern (sehr hoher Blutdruck mit starkem Kopfschmerz und Schwindel)."
         },
         {
             id: "rs_ana_01",
@@ -408,12 +408,12 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Hilflose Person. Weiblich, 82J, ca. 55 kg. Einsatzort: Überhitzte Dachgeschosswohnung im Sommer.",
             story: "Frau Krause (82) wurde von der Tochter am Boden gefunden, ist jetzt wieder ansprechbar.",
             intro: "Wo bin ich? Ich wollte nur zum Fenster... dann ging das Licht aus.",
-            fourS: { scene: "Patientin liegt am Boden, keine offensichtlichen Frakturen.", safety: "Wohnung extrem warm.", situation: "1 Patientin.", support: "KTW ausreichend, wenn keine Verletzung. NA nur bei Schock." },
+            fourS: { scene: "Patientin liegt am Boden, keine offensichtlichen Frakturen.", safety: "Wohnung extrem warm.", situation: "1 Patientin.", support: "Notarzt nachfordern: verwirrt, niedriger Blutdruck, Kopfplatzwunde – beginnender Schock möglich." },
             sampler: { S: "Schwindel, Schwäche, trockener Mund", A: "-", M: "Wassertabletten (Diuretika), Betablocker", P: "Herzschwäche", L: "Frühstück kaum gegessen, wenig getrunken", E: "Hitzeperiode seit 3 Tagen", R: "Alter, Hitze, Diuretika" },
             vitals: { hr: 98, spo2: 94, af: 18, rr: "95/60", bz: 110, temp: 37.8, gcs: 14, rhythm: "SR", stemi: false },
             diagnosis: "Exsikkose / Synkope",
             department: "Innere Medizin / Notaufnahme",
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -437,7 +437,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Plötzlich schwarz vor Augen<br><strong>P</strong> – Provokation/Linderung: Aufstehen<br><strong>T</strong> – Zeitverlauf: Akut",
                 ekg: "Sinusrhythmus."
             },
-            lernziel: "Vitalwerte, Flüssigkeit (Trinken lassen oder Zugang), kühle Umgebung, Sturz abklären."
+            lernziel: "Vitalwerte, Notarzt nachfordern (beginnender Schock möglich), Flüssigkeit (Trinken lassen oder Zugang für Notarzt/Notfallsanitäter vorbereiten), kühle Umgebung, Sturz abklären."
         },
         {
             id: "rs_c2_01",
@@ -451,12 +451,12 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Nicht ansprechbar. Männlich, 45J, ca. 80 kg. Einsatzort: Parkbank.",
             story: "Passanten haben einen Mann (ca. 45) gefunden, der nicht auf Ansprache reagiert. Neben ihm liegen leere Flaschen.",
             intro: "*Lallt unverständlich*... lass misch... *schläft ein*",
-            fourS: { scene: "Starker Foetor ex ore (Alkoholgeruch).", safety: "Keine Gewalt, aber Flaschen (Scherben?).", situation: "1 Patient.", support: "RTW ausreichend, wenn Atemwege sicher. NA bei GCS < 8 oder Trauma." },
+            fourS: { scene: "Starker Foetor ex ore (Alkoholgeruch).", safety: "Keine Gewalt, aber Flaschen (Scherben?).", situation: "1 Patient.", support: "Notarzt nachfordern: GCS 10, Atemweg in Gefahr. Seitenlage, absaugbereit, Blutzucker messen." },
             sampler: { S: "Somnolenz, Lallen", A: "Unbekannt", M: "Unbekannt", P: "Unbekannt", L: "Alkohol", E: "Alkoholkonsum", R: "Aspirationsgefahr" },
             vitals: { hr: 80, spo2: 95, af: 12, rr: "110/70", bz: 85, temp: 35.8, gcs: 10, rhythm: "SR", stemi: false },
             diagnosis: "Intoxikation (Alkohol / C2)",
             department: "Innere Medizin / Notaufnahme",
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: { spo2: -0.03 },
@@ -479,12 +479,12 @@ const RS_SCENARIOS = {
                 OPQRST: "Keine verwertbaren Angaben (kein Schmerzgeschehen).",
                 ekg: "Sinusrhythmus."
             },
-            lernziel: "Stabile Seitenlage, BZ-Ausschluss (!), Wärmeerhalt, Überwachung, Eigenschutz."
+            lernziel: "Stabile Seitenlage, BZ-Ausschluss (!), Notarzt nachfordern, Wärmeerhalt, Überwachung, Eigenschutz."
         },
         {
             id: "rs_hypo_int_01",
             env: "public",
-            sceneCategory: "wartezimmer",
+            sceneCategory: "supermarkt",
             patientSound: "mumbling",
             sex: "m",
             age: 40,
@@ -493,14 +493,14 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Hilflose Person / Aggressiv. Männlich, 40J, ca. 85 kg. Einsatzort: Supermarkt.",
             story: "Ein Mann (40) pöbelt an der Kasse und zittert am ganzen Körper. Er wirkt extrem unkooperativ.",
             intro: "Fasst mich nicht an! Ich will... Schokolade... mir ist so komisch...",
-            fourS: { scene: "Patient ist klitschnass geschwitzt.", safety: "Patient verbal aggressiv (Hungerast).", situation: "1 Patient.", support: "NA, falls Zugang durch RS nicht möglich oder Aspiration droht." },
+            fourS: { scene: "Patient ist klitschnass geschwitzt.", safety: "Patient verbal aggressiv (Hungerast).", situation: "1 Patient.", support: "Notarzt nachfordern, wenn der Patient nicht sicher schlucken kann oder sich weigert – Glukose in die Vene geben nur Notarzt oder Notfallsanitäter." },
             sampler: { S: "Zittern (Tremor), Kaltschweißigkeit, Aggression (Neuroglykopenie)", A: "-", M: "Insulin (Actrapid)", P: "Diabetes Typ 1", L: "Mittagessen ausgefallen", E: "Stress auf Arbeit, dann Einkaufen", R: "Insulin gespritzt ohne Essen" },
             vitals: { hr: 115, spo2: 98, af: 20, rr: "160/90", bz: 38, temp: 36.2, gcs: 13, rhythm: "SR", stemi: false },
             diagnosis: "Hypoglykämie",
             department: "Innere Medizin / Notaufnahme",
             naRequired: false,
             naEffects: ["glucose"],
-            naText: "Der Notarzt übernimmt: Glukose 40 % i.v.",
+            naText: "Der Notarzt übernimmt: Glukose i.v., verdünnt auf höchstens 20 %.",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["glukose_oral", "call_nef"], text: "Blutzucker angehoben (Glukose oral) oder Notarzt zur i.v.-Gabe nachgefordert", letter: "D", weight: 40, critical: true },
@@ -523,7 +523,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Seit 15 min<br><strong>P</strong> – Provokation/Linderung: Essen hilft<br><strong>Q</strong> – Qualität: Schwäche<br><strong>T</strong> – Zeitverlauf: Akut",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Eigenschutz, BZ messen (!), schnelle Glucosegabe (Cola/Jubbin/i.v.), Ursachenforschung."
+            lernziel: "Eigenschutz, BZ messen (!), Traubenzucker oder Glukose-Gel in den Mund, wenn er sicher schluckt, sonst Notarzt nachfordern und Zugang vorbereiten, Ursachenforschung."
         },
         {
             id: "rs_pneumonie_01",
@@ -583,7 +583,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Herzrasen. Männlich, 55J, ca. 85 kg. Einsatzort: Büro.",
             story: "Herr L. (55) sitzt am Schreibtisch und fasst sich an den Hals. Er wirkt sehr unruhig und ängstlich.",
             intro: "Mein Herz... es stolpert so... es springt mir fast aus der Brust! Mir ist schwindelig.",
-            fourS: { scene: "Patient wirkt panisch, Hyperventilation droht.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "NA bei Instabilität (Schock) oder Brustschmerz (Ischämie)." },
+            fourS: { scene: "Patient wirkt panisch, Hyperventilation droht.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "Notarzt nachfordern: plötzliches Herzrasen mit Herzstolpern und Schwindel." },
             sampler: { S: "Palpitationen (Herzrasen), Schwindel, Unruhe", A: "-", M: "Schilddrüsen-Tabletten (L-Thyroxin) - Dosis erhöht?", P: "Hyperthyreose", L: "Kaffee (3 Tassen)", E: "Plötzlicher Beginn", R: "Stress, Koffein" },
             vitals: { hr: 160, spo2: 97, af: 18, rr: "110/80", bz: 100, temp: 36.8, gcs: 15, rhythm: "VHF", stemi: false },
             diagnosis: "Herzrhythmusstörung / Vorhofflimmern",
@@ -613,7 +613,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Vor 1h<br><strong>P</strong> – Provokation/Linderung: Keine Änderung<br><strong>Q</strong> – Qualität: Stolpern/Rasen<br><strong>S</strong> – Stärke: Unangenehm<br><strong>T</strong> – Zeitverlauf: Anhaltend",
                 ekg: "Absolute Arrhythmie bei Vorhofflimmern. Frequenz ~150-170/min. Keine P-Wellen."
             },
-            lernziel: "Beruhigung, Valsalva-Manöver versuchen (wenn Protokoll erlaubt), 12-Kanal EKG, Transport Monitorüberwacht."
+            lernziel: "Beruhigung, Notarzt nachfordern (Puls 160 mit Schwindel), 12-Kanal EKG, Transport Monitorüberwacht."
         },
         {
             id: "rs_gastro_01",
@@ -627,12 +627,12 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Kreislaufkollaps. Weiblich, 79J, ca. 60 kg. Einsatzort: Seniorenresidenz.",
             story: "Frau B. (79) ist im Bad kollabiert. Seit gestern herrscht im Heim eine Norovirus-Welle.",
             intro: "Ich bin so schwach... nicht aufstehen... mir wird schwarz...",
-            fourS: { scene: "Patientin liegt am Boden, Durchfallspuren sichtbar.", safety: "Hohe Ansteckungsgefahr! Schutzkleidung!", situation: "1 Patientin.", support: "RTW (Volumenmangel). NA nur bei Sturzfolge/Verletzung." },
+            fourS: { scene: "Patientin liegt am Boden, Durchfallspuren sichtbar.", safety: "Hohe Ansteckungsgefahr! Schutzkleidung!", situation: "1 Patientin.", support: "Notarzt nachfordern: Schockzeichen durch Flüssigkeitsverlust bei Norovirus, Infusion nötig." },
             sampler: { S: "Massives Erbrechen und Durchfall seit 24h, Synkope", A: "-", M: "Betablocker", P: "KHK", L: "Nichts behalten", E: "Norovirus-Ausbruch im Heim", R: "Alter + Exsikkose" },
             vitals: { hr: 105, spo2: 95, af: 16, rr: "85/50", bz: 110, temp: 37.2, gcs: 14, rhythm: "SR", stemi: false },
             diagnosis: "Gastroenteritis / Norovirus",
             department: "Innere Medizin / Notaufnahme",
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: { rr: -0.04, hr: 0.03 },
@@ -656,7 +656,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Gestern<br><strong>Q</strong> – Qualität: Krampfartig<br><strong>R</strong> – Region/Ausstrahlung: Bauch<br><strong>S</strong> – Stärke: 5/10<br><strong>T</strong> – Zeitverlauf: Wellenartig",
                 ekg: "Sinustachykardie (Volumenmangel)."
             },
-            lernziel: "Volumengabe (Zugang!), Infektionsschutz (Handschuhe/Kittel!), Flachlagerung."
+            lernziel: "Volumengabe (Zugang für Notarzt/Notfallsanitäter vorbereiten!), Infektionsschutz (Handschuhe/Kittel!), Flachlagerung."
         },
         {
             id: "rs_aorta_01",
@@ -827,7 +827,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Schleichend, jetzt akut<br><strong>Q</strong> – Qualität: Krampfartig / Kolik<br><strong>R</strong> – Region/Ausstrahlung: Ganzer Bauch<br><strong>S</strong> – Stärke: 8/10<br><strong>T</strong> – Zeitverlauf: Seit Tagen",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Aspirationsschutz, Volumengabe, NA (Miserere = Stuhlerbrechen), Transport Chirurgie."
+            lernziel: "Aspirationsschutz, Zugang für die Volumengabe vorbereiten (Notarzt/Notfallsanitäter), NA (Miserere = Stuhlerbrechen), Transport Chirurgie."
         },
         {
             id: "rs_suizid_01",
@@ -888,13 +888,13 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Thoraxschmerz. Männlich, 19J, ca. 75 kg. Einsatzort: Wohnung.",
             story: "Ein 19-jähriger Fußballspieler klagt über stechende Brustschmerzen. Er hatte vor 2 Wochen eine schwere Grippe, hat aber gestern wieder trainiert.",
             intro: "Es sticht so in der Brust... vor allem wenn ich liege. Im Sitzen geht es besser.",
-            fourS: { scene: "Patient sitzt vornübergebeugt auf dem Sofa.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "NA (Verdacht auf Herzmuskelentzündung, Rhythmusstörungen möglich). RTW reicht oft, wenn stabil." },
+            fourS: { scene: "Patient sitzt vornübergebeugt auf dem Sofa.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "Notarzt nachfordern: Brustschmerz wie einen Herzinfarkt behandeln, Rhythmusstörungen möglich." },
             sampler: { S: "Thoraxschmerz (lageabhängig), Leistungsknick", A: "-", M: "-", P: "Grippaler Infekt vor 2 Wochen", L: "Müsli", E: "Wiederaufnahme Sporttraining gestern", R: "Sport trotz Infekt ('Verschleppte Grippe')" },
             vitals: { hr: 105, spo2: 97, af: 18, rr: "115/75", bz: 98, temp: 37.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Myokarditis / Perikarditis",
             department: "Kardiologie (mit HKL)",
             departmentAlt: ["Innere Medizin / Notaufnahme"],
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -970,7 +970,7 @@ const RS_SCENARIOS = {
         {
             id: "rs_krampf_01",
             env: "public",
-            sceneCategory: "wartezimmer",
+            sceneCategory: "supermarkt",
             patientSound: "",
             sex: "m",
             age: 20,
@@ -1068,7 +1068,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Wesensveränderung/Aggressiv. Männlich, 35J, ca. 80 kg. Einsatzort: Küche.",
             story: "Die Polizei ist schon da. Herr S. (35) randaliert leicht, wirkt völlig verwirrt und schwankt.",
             intro: "Weg da! Ich will... wo ist mein... *lallt*... lasst mich!",
-            fourS: { scene: "Patient schwitzt stark (nass).", safety: "Patient aggressiv/unkooperativ -> Polizei sichert.", situation: "1 Patient.", support: "NA, wenn kein i.v. Zugang durch RS möglich oder Glukagon nicht wirkt." },
+            fourS: { scene: "Patient schwitzt stark (nass).", safety: "Patient aggressiv/unkooperativ -> Polizei sichert.", situation: "1 Patient.", support: "Notarzt sofort nachfordern: GCS 12, Traubenzucker in den Mund ist zu riskant." },
             sampler: { S: "Verwirrtheit, Aggression, Schwitzen", A: "-", M: "Insulin", P: "Diabetes Typ 1", L: "Gestern", E: "Sport gemacht, Essen vergessen", R: "Insulin gespritzt" },
             vitals: { hr: 110, spo2: 97, af: 22, rr: "150/90", bz: 35, temp: 36.4, gcs: 12, rhythm: "SR", stemi: false },
             diagnosis: "Hypoglykämie (neurologisch)",
@@ -1076,7 +1076,7 @@ const RS_SCENARIOS = {
             department: "Innere Medizin / Notaufnahme",
             naRequired: true,
             naEffects: ["glucose"],
-            naText: "Der Notarzt übernimmt: Glukose 40 % i.v.",
+            naText: "Der Notarzt übernimmt: Glukose i.v., verdünnt auf höchstens 20 %.",
             baseDecline: {},
             requiredActions: [
                 { tokens: ["call_nef"], text: "Notarzt zur i.v.-Glukosegabe nachgefordert (orale Gabe bei GCS 12 zu riskant)", letter: "D", weight: 40, critical: true }
@@ -1098,7 +1098,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Seit 20 min",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Eigenschutz, BZ messen (!), Glucose-Gabe, Überwachung."
+            lernziel: "Eigenschutz, BZ messen (!), nichts in den Mund geben, Notarzt nachfordern und Zugang für die Glukose in die Vene vorbereiten, Überwachung."
         },
         {
             id: "rs_meningitis",
@@ -1182,7 +1182,7 @@ const RS_SCENARIOS = {
                 Lunge: "Frei, aber kaum Atemexkursionen (Hypoventilation).",
                 hautstatus: "Blass, zyanotisch (blau), kühl.",
                 abdomen: "Weich.",
-                Neuro: "Bidseitigstecknadelkopfgroß (Miosis). Reagieren kaum.",
+                Neuro: "Beidseits stecknadelkopfgroß (Miosis). Reagieren kaum.",
                 BEFAST: "Koma (GCS 6).",
                 bodycheck: "Keine weiteren Verletzungen sichtbar.",
                 NRS: "Schmerzskala: 0/10 – keine Schmerzen angegeben.",
@@ -1341,7 +1341,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: V.a. Schlaganfall. Männlich, 80J, ca. 75 kg. Einsatzort: Altersheim.",
             story: "Die Pflegekraft hat Sie gerufen, weil Herr P. (80) plötzlich nicht mehr sprechen konnte. Jetzt wirkt er wieder fit.",
             intro: "Ich weiß gar nicht, was die Schwester hat. Mir geht es gut. Nur der Arm war kurz taub.",
-            fourS: { scene: "Bewohner sitzt im Bett, wirkt orientiert.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "KTW oder RTW (je nach lokalen Vorgaben), NA meist nicht nötig wenn symptomfrei, aber Klinik zwingend." },
+            fourS: { scene: "Bewohner sitzt im Bett, wirkt orientiert.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "RTW und Voranmeldung in der Stroke Unit wie beim Schlaganfall. Notarzt nur, wenn er instabil wird, etwa bei Bewusstseinsstörung, Krampfanfall oder starkem Kopfschmerz. Den Transport dafür nicht verzögern." },
             sampler: { S: "Vorübergehende Aphasie und Armschwäche (jetzt weg)", A: "-", M: "ASS 100, Ramipril", P: "Z.n. Apoplex vor 5 Jahren", L: "Mittagessen", E: "Symptome hielten 15 min an", R: "Hohes Alter, Vorerkrankung" },
             vitals: { hr: 82, spo2: 95, af: 16, rr: "160/90", bz: 120, temp: 36.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "TIA (Transitorische Ischämische Attacke)",
@@ -1475,7 +1475,7 @@ const RS_SCENARIOS = {
                 scene: "Keine Waffen sichtbar.",
                 safety: "Patient verbal aggressiv. Fluchtweg freihalten! Polizei dazu?",
                 situation: "1 Patient.",
-                support: "Polizei (bei Eigen-/Fremdgefährdung - PsychKG), NA oft nicht nötig wenn kooperativ, sonst Zwangseinweisung durch Arzt."
+                support: "Polizei dazurufen. Notarzt, wenn er sich nicht beruhigen lässt."
             },
             sampler: { S: "Wahnvorstellungen, Paranoia, motorische Unruhe", A: "-", M: "Nimmt seine Medikamente nicht mehr", P: "Schizophrenie bekannt (Fremdanamnese Passanten/Ausweis)", L: "-", E: "Medikamente abgesetzt", R: "-" },
             vitals: { hr: 110, spo2: 98, af: 20, rr: "160/90", bz: 95, temp: 36.9, gcs: 15, rhythm: "SR", stemi: false },
@@ -1487,7 +1487,7 @@ const RS_SCENARIOS = {
             baseDecline: {},
             requiredActions: [
                 { tokens: ["betreuung"], text: "Deeskalation / „Talk down“", letter: "uebergreifend", weight: 30, critical: true },
-                { tokens: ["call_pol"], text: "Polizei bei Eigen-/Fremdgefährdung nachgefordert", letter: "SZENE", weight: 15, critical: false }
+                { tokens: ["call_pol"], text: "Eigenschutz: Polizei bei aggressivem Patienten nachgefordert", letter: "SZENE", weight: 15, critical: false }
             ],
             mouthState: "clear",
             pupils: "normal",
@@ -1504,7 +1504,7 @@ const RS_SCENARIOS = {
                 OPQRST: "Keine verwertbaren Angaben (kein Schmerzgeschehen).",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Eigenschutz!, Deeskalation ('Talk down'), Organische Ursachen ausschließen (BZ, Hypoxie, Trauma, Drogen)."
+            lernziel: "Eigenschutz!, Polizei dazurufen, Deeskalation ('Talk down'), Organische Ursachen ausschließen (BZ, Hypoxie, Trauma, Drogen), Notarzt, wenn er sich nicht beruhigen lässt."
         },
         {
             id: "rs_migraene_01",
@@ -1518,12 +1518,12 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Kopfschmerz/Sehstörung. Weiblich, 30J, ca. 60 kg. Einsatzort: Arbeitsplatz.",
             story: "Frau T. (30) sitzt mit Sonnenbrille im dunklen Pausenraum. Sie sieht 'Blitze' und muss sich übergeben.",
             intro: "Bitte nicht so laut... es pocht so einseitig... ich sehe Zick-Zack-Linien...",
-            fourS: { scene: "Patientin hält sich Eimer bereit (Übelkeit).", safety: "Keine Gefahr erkennbar.", situation: "1 Patientin.", support: "NA zur Schmerztherapie (Analgesie) oft hilfreich." },
+            fourS: { scene: "Patientin hält sich Eimer bereit (Übelkeit).", safety: "Keine Gefahr erkennbar.", situation: "1 Patientin.", support: "Notarzt nachfordern: starker halbseitiger Kopfschmerz mit Sehstörung und Erbrechen, Schmerztherapie nötig." },
             sampler: { S: "Hemikranie (halbseitiger Kopfschmerz), Aura (Visus), Photophobie", A: "-", M: "Triptane (helfen nicht mehr)", P: "Migräne mit Aura", L: "-", E: "Stress auf Arbeit, Wetterumschwung", R: "-" },
             vitals: { hr: 90, spo2: 99, af: 16, rr: "135/85", bz: 90, temp: 36.5, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Migräne / Status Migraenosus",
             department: "Neurologie (Stroke Unit)",
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -1547,7 +1547,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Vor 1h mit Aura begonnen<br><strong>P</strong> – Provokation/Linderung: Licht/Lärm ++<br><strong>Q</strong> – Qualität: Pochend, hämmernd<br><strong>R</strong> – Region/Ausstrahlung: Rechte Schläfe/Auge<br><strong>S</strong> – Stärke: 8/10<br><strong>T</strong> – Zeitverlauf: Länger als sonst",
                 ekg: "Sinusrhythmus."
             },
-            lernziel: "Reizabschirmung, Antiemetika (durch NA), Abgrenzung zu SAB/Stroke (BE-FAST), Transport."
+            lernziel: "Reizabschirmung, Notarzt nachfordern (Schmerztherapie und Antiemetika), Abgrenzung zu SAB/Stroke (BE-FAST), Transport."
         },
         {
             id: "rs_bsv_01",
@@ -1684,7 +1684,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Seit heute morgen extrem<br><strong>T</strong> – Zeitverlauf: Akut auf chronisch",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Aspirationsschutz, Flüssigkeitsgabe (Dehydrierung?), Temperatur messen (Hyperthermie?), NA (Lebensgefahr!)."
+            lernziel: "Aspirationsschutz, Zugang für die Flüssigkeitsgabe vorbereiten (Notarzt/Notfallsanitäter, Dehydrierung?), Temperatur messen (Hyperthermie?), NA (Lebensgefahr!)."
         },
         {
             id: "rs_psych_krampf",
@@ -1783,13 +1783,13 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Erster Krampfanfall. Männlich, 50J, ca. 85 kg. Einsatzort: Büro.",
             story: "Herr G. (50) hatte am Schreibtisch einen Anfall. Er ist jetzt wieder wach, klagt aber über morgendliche Kopfschmerzen seit Wochen.",
             intro: "Was... ist passiert? Mein Kopf... diese Kopfschmerzen habe ich jeden Morgen...",
-            fourS: { scene: "Patient sitzt auf Stuhl, Kollegen besorgt.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "RTW (Erstmanifestation Krampf muss in Klinik)." },
+            fourS: { scene: "Patient sitzt auf Stuhl, Kollegen besorgt.", safety: "Keine Gefahr erkennbar.", situation: "1 Patient.", support: "Notarzt nachfordern: erster Krampfanfall, noch nicht wieder ganz klar." },
             sampler: { S: "Z.n. Krampfanfall, chronischer Kopfschmerz, Wesensänderung?", A: "-", M: "Ibuprofen (hilft kaum)", P: "Keine", L: "Kaffee", E: "Krampf aus voller Gesundheit", R: "Morgendlicher Nüchternkopfschmerz (Hirndruckzeichen)" },
             vitals: { hr: 92, spo2: 96, af: 16, rr: "145/90", bz: 105, temp: 36.5, gcs: 14, rhythm: "SR", stemi: false },
             diagnosis: "Hirntumor / Erstmanifestation Krampf",
             department: "Neurologie (Stroke Unit)",
             departmentAlt: ["Neurochirurgie"],
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -1812,7 +1812,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Kopfschmerz seit 3 Wochen<br><strong>P</strong> – Provokation/Linderung: Bücken/Pressen verstärkt<br><strong>Q</strong> – Qualität: Dumpf<br><strong>S</strong> – Stärke: 5/10<br><strong>T</strong> – Zeitverlauf: Morgens schlimmer",
                 ekg: "Unauffällig."
             },
-            lernziel: "Transport, Anfallsüberwachung, Anamnese bzgl. Kopfschmerz (Red Flag: Morgens + Erbrechen?), NA bei Nachkrampfen."
+            lernziel: "Transport, Anfallsüberwachung, Anamnese bzgl. Kopfschmerz (Red Flag: Morgens + Erbrechen?), Notarzt nachfordern."
         }
     ],
     trauma: [
@@ -1912,7 +1912,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie (Frequenz 140).",
                 NEXUS: "Kein HWS-Fokus, Prio liegt auf X!"
             },
-            lernziel: "PRIO 1: Tourniquet (C-ABCDE -> X-ABCDE!), Druckverband reicht nicht! Schocklage, Volumen, NA, Amputatversorgung."
+            lernziel: "PRIO 1: Tourniquet (C-ABCDE -> X-ABCDE!), Druckverband reicht nicht! Schocklage, Zugang für die Volumengabe vorbereiten (Notarzt/Notfallsanitäter), NA, Amputatversorgung."
         },
         {
             id: "rs_shf_01",
@@ -2199,7 +2199,7 @@ const RS_SCENARIOS = {
                 NEXUS: "Ablenkende Verletzung massiv vorhanden!",
                 dms: "DMS linker Fuß: Fußpulse schwach tastbar, Sensibilität erhalten."
             },
-            lernziel: "Sterile Abdeckung, DMS checken, Schienung in vorgefundener Lage (oder grob Längszug durch NA), Analgesie!"
+            lernziel: "Sterile Abdeckung, DMS checken, Schienung in vorgefundener Lage (oder grob Längszug durch NA), Analgesie durch Notarzt/Notfallsanitäter!"
         },
         {
             id: "rs_abd_trauma",
@@ -2579,7 +2579,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 NEXUS: "Unauffällig."
             },
-            lernziel: "Blutung stillen (Druckverband, ggf. Tourniquet wenn arteriell spritzend), Amputat suchen?, Tinnitus beachten, Analgesie."
+            lernziel: "Blutung stillen (Druckverband, ggf. Tourniquet wenn arteriell spritzend), Amputat suchen?, Tinnitus beachten, Analgesie durch Notarzt/Notfallsanitäter."
         },
         {
             id: "rs_strom_01",
@@ -2593,13 +2593,13 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Stromschlag. Männlich, 35J, ca. 80 kg. Einsatzort: Küche.",
             story: "Ein Heimwerker (35) wollte eine Lampe anschließen und hat 'eine gewischt bekommen'. Er sitzt jetzt zitternd am Boden.",
             intro: "Das hat voll reingehauen... mein Herz stolpert so komisch... und meine Hand ist taub.",
-            fourS: { scene: "Schraubenzieher liegt am Boden, Kabel offen.", safety: "Sicherung raus? Spannung weg? Erst prüfen, dann anfassen!", situation: "1 Patient.", support: "RTW (Monitoring). NA nur bei maligner Arrhythmie." },
+            fourS: { scene: "Schraubenzieher liegt am Boden, Kabel offen.", safety: "Sicherung raus? Spannung weg? Erst prüfen, dann anfassen!", situation: "1 Patient.", support: "Notarzt nachfordern: Herzstolpern nach Stromschlag, Kammerflimmern möglich." },
             sampler: { S: "Palpitationen (Herzstolpern), Taubheit im Arm", A: "-", M: "-", P: "Gesund", L: "-", E: "Kontakt mit 230V", R: "-" },
             vitals: { hr: 90, spo2: 97, af: 18, rr: "140/90", bz: 95, temp: 36.8, gcs: 15, rhythm: "VES", stemi: false },
             diagnosis: "Stromunfall",
             department: "Innere Medizin / Notaufnahme",
             departmentAlt: ["Kardiologie (mit HKL)", "Intensivmedizin"],
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -2624,7 +2624,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinusrhythmus mit gehäuften ventriculären Extrasystolen (VES). Gefahr von Kammerflimmern beachten!",
                 NEXUS: "Unauffällig."
             },
-            lernziel: "EKG-Monitoring zwingend! (Rhythmusstörungen?), Strommarken suchen (Eintritt/Austritt), 24h Überwachung in Klinik."
+            lernziel: "EKG-Monitoring zwingend! (Rhythmusstörungen?), Notarzt nachfordern (Extrasystolen nach Stromschlag), Strommarken suchen (Eintritt/Austritt), 24h Überwachung in Klinik."
         },
         {
             id: "rs_pfaehlung_01",
@@ -2669,7 +2669,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 NEXUS: "Unauffällig."
             },
-            lernziel: "Fremdkörper NICHT entfernen! (Tamponiert Blutung), Stabilisieren (Polstern), Feuerwehr zur technischen Rettung (Zaun absägen), Analgesie."
+            lernziel: "Fremdkörper NICHT entfernen! (Tamponiert Blutung), Stabilisieren (Polstern), Feuerwehr zur technischen Rettung (Zaun absägen), Analgesie durch Notarzt/Notfallsanitäter."
         },
         {
             id: "rs_biss_01",
@@ -2717,7 +2717,7 @@ const RS_SCENARIOS = {
                 NEXUS: "Unauffällig.",
                 dms: "Rechte Hand: Fingerbeugung eingeschränkt, Kribbeln an Daumen/Zeigefinger."
             },
-            lernziel: "Wundversorgung, DMS (Nerven/Sehnen betroffen?), Impfstatus checken, Polizei (Hundesicherung?), Analgesie."
+            lernziel: "Wundversorgung, DMS (Nerven/Sehnen betroffen?), Impfstatus checken, Polizei (Hundesicherung?), Analgesie durch Notarzt/Notfallsanitäter."
         },
         {
             id: "rs_evisz_01",
@@ -3016,12 +3016,12 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Kindliche Atemnot. Männlich, 2J, ca. 12 kg. Einsatzort: Kinderzimmer, 23:00 Uhr.",
             story: "Die Mutter steht mit dem Kleinkind (2 Jahre) am offenen Fenster. Man hört schon an der Tür ein bellendes Husten.",
             intro: "(Mutter): Er bekommt keine Luft! Er hat so komisch gehustet... wie ein Seehund! *Kind weint heiser*",
-            fourS: { scene: "Kind auf dem Arm der Mutter, weint, zieht beim Einatmen.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind + besorgte Eltern.", support: "RTW. NA nur wenn Zyanose/Erschöpfung (hier stabil)." },
+            fourS: { scene: "Kind auf dem Arm der Mutter, weint, zieht beim Einatmen.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind + besorgte Eltern.", support: "Notarzt nachfordern: Atemnot und bellender Husten beim Kleinkind, Kehldeckelentzündung ausschließen." },
             sampler: { S: "Inspiratorischer Stridor (Pfeifen beim Einatmen), bellender Husten", A: "-", M: "-", P: "War heute etwas erkältet", L: "Abendbrei", E: "Plötzlich im Schlaf aufgewacht", R: "-" },
             vitals: { hr: 130, spo2: 94, af: 35, rr: "100/60", bz: 90, temp: 37.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Pseudokrupp",
             department: "Pädiatrie (Kinderklinik)",
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -3050,7 +3050,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie (Stress).",
                 Thorax_insp: "Juguläre Einziehungen bei Einatmung."
             },
-            lernziel: "Beruhigung (Eltern & Kind!), Kaltlufttherapie (Fenster/Kühlschrank), O2 nur bei Bedarf (Stress vermeiden), Cortison-Zäpfchen (NA/Eltern)."
+            lernziel: "Beruhigung (Eltern & Kind!), Notarzt nachfordern (Kehldeckelentzündung/Epiglottitis ausschließen), Kaltlufttherapie (Fenster/Kühlschrank), O2 nur bei Bedarf (Stress vermeiden), Cortison-Zäpfchen (Eltern oder Notarzt/Notfallsanitäter)."
         },
         {
             id: "rs_fieber_01",
@@ -3064,12 +3064,12 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Krampfanfall Kind. Männlich, 3J, ca. 14 kg. Einsatzort: Wohnzimmer.",
             story: "Ein 3-jähriges Kind liegt auf dem Sofa und schläft tief. Die Eltern sind völlig aufgelöst.",
             intro: "(Vater): Er hat plötzlich die Augen verdreht und gezuckt! Er war ganz blau! Jetzt wird er nicht wach!",
-            fourS: { scene: "Kind krampft NICHT mehr. Ist schweißgebadet.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "NA, wenn es der erste Anfall war oder >15 min dauerte (zur Sicherheit)." },
+            fourS: { scene: "Kind krampft NICHT mehr. Ist schweißgebadet.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "Notarzt nachfordern: Der Anfall ist vorbei, aber das Kind wird nicht richtig wach." },
             sampler: { S: "Tonisch-klonische Krämpfe, Fieber, Postiktaler Schlaf", A: "Novalgin", M: "Hustensaft", P: "Infekt seit gestern", L: "-", E: "Fieberanstieg", R: "Familiäre Belastung?" },
             vitals: { hr: 110, spo2: 97, af: 20, rr: "95/60", bz: 85, temp: 39.8, gcs: 10, rhythm: "SR", stemi: false },
             diagnosis: "Fieberkrampf",
             department: "Pädiatrie (Kinderklinik)",
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: { gcs: 0.02 },
@@ -3095,7 +3095,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 meningismus: "Kein Meningismus."
             },
-            lernziel: "Beruhigung (Postiktale Phase), Fieber messen, Kühlung (Wadenwickel/Paracetamol), Transport zum Ausschluss Meningitis."
+            lernziel: "Beruhigung (Postiktale Phase), Notarzt nachfordern (Kind wird nicht richtig wach), Fieber messen, Kühlung (Wadenwickel), Paracetamol-Zäpfchen durch Eltern oder Notarzt/Notfallsanitäter, Transport zum Ausschluss Meningitis."
         },
         {
             id: "rs_baby_sturz",
@@ -3317,7 +3317,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Sofort<br><strong>Q</strong> – Qualität: Engegefühl<br><strong>R</strong> – Region/Ausstrahlung: Hals<br><strong>S</strong> – Stärke: Bedrohlich<br><strong>T</strong> – Zeitverlauf: Akut",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Adrenalin (Pen? Vorhanden?), O2, Verneblung (Adrenalin in Maske?), NA sofort, Oberkörper hoch."
+            lernziel: "Adrenalin (Pen? Vorhanden?), O2, NA sofort, Verneblung vorbereiten (Adrenalin über die Maske geben Notarzt/Notfallsanitäter), Oberkörper hoch."
         },
         {
             id: "rs_intox_kind",
@@ -3540,7 +3540,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Schleichend<br><strong>T</strong> – Zeitverlauf: Zunehmend schlechter",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "BZ messen (High!), Kussmaul-Atmung erkennen, O2, Volumen (vorsichtig!), NA (diabetisches Koma)."
+            lernziel: "BZ messen (High!), Kussmaul-Atmung erkennen, O2, NA (diabetisches Koma), Zugang vorbereiten (Volumen vorsichtig durch Notarzt/Notfallsanitäter)."
         },
         {
             id: "rs_verbruehung_kind",
@@ -3632,7 +3632,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 dms: "DMS linke Hand intakt."
             },
-            lernziel: "DMS prüfen, SAM-Splint (Anmodellieren), Dreiecktuch, Kühlung, Schmerzsaft (Nurofen?), Transport."
+            lernziel: "DMS prüfen, SAM-Splint (Anmodellieren), Dreiecktuch, Kühlung, Analgesie durch Notarzt/Notfallsanitäter, Transport."
         },
         {
             id: "rs_appendizitis_kind",
@@ -3646,7 +3646,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Bauchschmerzen. Weiblich, 8J, ca. 28 kg. Einsatzort: Schule (Sanitätsraum).",
             story: "Ein 8-jähriges Mädchen liegt gekrümmt auf der Liege. Sie hat Fieber und kann das rechte Bein nicht ausstrecken.",
             intro: "Mein Bauch tut weh... hier unten rechts... und mir ist schlecht.",
-            fourS: { scene: "Kind liegt rechtsseitig, Beine angezogen.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "KTW/RTW." },
+            fourS: { scene: "Kind liegt rechtsseitig, Beine angezogen.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "RTW. Notarzt bei starken Schmerzen oder Schockzeichen." },
             sampler: { S: "Schmerz rechter Unterbauch, Fieber, Übelkeit", A: "-", M: "-", P: "-", L: "Frühstück kaum gegessen", E: "Begann um den Bauchnabel, ist jetzt 'gewandert'", R: "-" },
             vitals: { hr: 115, spo2: 97, af: 20, rr: "105/65", bz: 90, temp: 38.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Appendizitis / Akutes Abdomen",
@@ -3690,13 +3690,13 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Sturz Fahrrad. Männlich, 10J, ca. 32 kg. Einsatzort: Skatepark.",
             story: "Ein 10-jähriger Junge ist über den Lenker abgestiegen. Er trug keinen Helm. Er ist blass und hat sich erbrochen.",
             intro: "Mir ist schlecht... mein Kopf tut weh... ich will nach Hause... *wirkt verlangsamt*",
-            fourS: { scene: "Kind sitzt am Boden, hält sich den Kopf.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "RTW + NA (bei Eintrübung oder starken neurologischen Ausfällen)." },
+            fourS: { scene: "Kind sitzt am Boden, hält sich den Kopf.", safety: "Keine Gefahr erkennbar.", situation: "1 Kind.", support: "Notarzt nachfordern: Fahrradsturz auf den Kopf, das Kind ist verlangsamt und hat erbrochen." },
             sampler: { S: "Kopfschmerz, Übelkeit, Amnesie zum Unfall", A: "-", M: "-", P: "-", L: "Schokoriegel", E: "Sturz auf Beton", R: "Kein Helm" },
             vitals: { hr: 80, spo2: 97, af: 20, rr: "110/70", bz: 100, temp: 36.8, gcs: 14, rhythm: "SR", stemi: false },
             diagnosis: "SHT (Fahrradsturz)",
             department: "Pädiatrie (Kinderklinik)",
             departmentAlt: ["Unfallchirurgie / Notaufnahme", "Neurochirurgie"],
-            naRequired: false,
+            naRequired: true,
             naEffects: [],
             naText: "Der Notarzt übernimmt die weitere Versorgung.",
             baseDecline: {},
@@ -3722,7 +3722,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinusrhythmus.",
                 NEXUS: "Vigilanz gemindert (GCS 14)? -> HWS Immobilisation empfohlen."
             },
-            lernziel: "HWS-Immobilisation, Wundversorgung, Überwachung (Vigilanz), Transport (CCT nötig)."
+            lernziel: "HWS-Immobilisation, Notarzt nachfordern (verlangsamt, erbrochen), Wundversorgung, Überwachung (Vigilanz), Transport (CCT nötig)."
         },
         {
             id: "rs_hoden_01",
@@ -3896,7 +3896,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 Thorax_insp: "Massive Einziehungen, Einsatz der Atemhilfsmuskulatur."
             },
-            lernziel: "Sofort O2, Verneblung (Salbutamol/Atrovent) via Maske, Zugang (NA), Kortison i.v., Oberkörper hoch, Beruhigung (Angst frisst O2!)."
+            lernziel: "Sofort O2, Verneblung (Salbutamol/Atrovent) via Maske und Kortison durch Notarzt/Notfallsanitäter, Zugang (NA), Oberkörper hoch, Beruhigung (Angst frisst O2!)."
         }
     ],
     // ======================================================================================

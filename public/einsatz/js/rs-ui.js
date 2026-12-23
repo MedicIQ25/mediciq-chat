@@ -256,12 +256,15 @@ function closeModal() {
 function closeO2Modal() { document.getElementById('o2-modal')?.classList.add('hidden'); }
 
 let progressTimer = null;
+let massnahmenLauf = 0; // zählt hoch, wenn angefangene Maßnahmen abgebrochen werden (rs-rea.js)
 function startTimer(action, delegated = false, onComplete = finalizeAction) {
     const prog = document.getElementById('progress-container'), fill = document.getElementById('progress-fill');
     prog?.classList.remove('hidden');
     document.getElementById('progress-text').textContent = delegated ? `Helfer: „${action.label}“ läuft...` : `${action.label} läuft...`;
     let pct = 0; const step = 100 / ((action.time || 3) * 10);
+    const lauf = massnahmenLauf;
     const t = setInterval(() => {
+        if (lauf !== massnahmenLauf) return clearInterval(t);
         if (p.ruhtSeit) return;   // C5: automatische Pause – die Maßnahme läuft danach weiter
         pct += step; if (fill) fill.style.width = Math.min(100, pct) + '%';
         if (pct >= 100) { clearInterval(t); prog?.classList.add('hidden'); if (fill) fill.style.width = '0%'; onComplete(action, delegated); }
@@ -657,11 +660,12 @@ function exportPDF() {
             <strong>Leitstelle:</strong> ${escHtml(c.dispatch)}<br>
             <strong>Gewählte Verdachtsdiagnose:</strong> ${escHtml(ev.selectedDiagnosis || '–')} (richtig: ${escHtml(c.diagnosis)})<br>
             <strong>Zielklinik:</strong> ${escHtml(ev.selectedDepartment || '–')} (passend: ${escHtml(c.department)})<br>
-            <strong>Notarzt:</strong> ${p.naCalled ? 'nachgefordert' : 'nicht nachgefordert'} (Indikation: ${c.naRequired ? 'ja' : 'nein'})</div>
+            <strong>Notarzt:</strong> ${p.naCalled ? 'nachgefordert' : 'nicht nachgefordert'} (Indikation: ${naIndicationText(c)})</div>
         <div class="scores"><div>Gesamt<strong>${ev.overallScore}%</strong></div>${['X', 'A', 'B', 'C', 'D', 'E'].map(l => `<div>${l}<strong>${ev['score' + l]}%</strong></div>`).join('')}</div>
         ${errors.length ? `<h2>⚠️ Kritische Behandlungsfehler</h2><div class="err"><ul>${errors.map(e => `<li>${escHtml(e)}</li>`).join('')}</ul></div>` : ''}
         ${missed ? `<h2>❗ Vergessene Maßnahmen / Fehler</h2><ul>${missed}</ul>` : ''}
         ${c.lernziel ? `<h2>📖 Musterlösung</h2><div class="box">${escHtml(c.lernziel)}</div>` : ''}
+        ${p.rea ? ReaAnschluss.auswertungHtml(true) : ''}
         <h2>⏱️ Zeitstrahl</h2><table><tbody>${logEntries.map(e => `<tr><td>${e}</td></tr>`).join('')}</tbody></table>
         <h2>🤝 SINNHAFT-Übergabe</h2><div class="box">${buildSinnhaftSummaryHtml()}</div>
         <div class="sig">Erstellt am ${new Date().toLocaleDateString('de-DE')} um ${new Date().toLocaleTimeString('de-DE')} Uhr<br><br><br>____________________________________<br>Unterschrift Praxisanleiter</div>
@@ -699,6 +703,17 @@ function applyStartPreselection() {
     }
 }
 
+// Nach dem Start die Fallnummer aus der Adresse nehmen (wie takeForcedCase im NotSan-Simulator): „Neuen Einsatz
+// starten“ lädt die Seite neu und soll dann wieder einen Fall aus dem normalen Stapel ziehen.
+function removeCaseFromUrl() {
+    try {
+        const params = new URLSearchParams(location.search);
+        params.delete('fall');
+        const rest = params.toString();
+        history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    } catch (e) { /* Adresse bleibt, der Fall kommt dann nach dem Neuladen noch einmal */ }
+}
+
 document.body.addEventListener('click', () => { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); });
 window.addEventListener('resize', () => { if (p.activeCase && (!canvas || ekgGroesseGeaendert())) initEKG(); });
 document.addEventListener('DOMContentLoaded', () => {
@@ -707,5 +722,5 @@ document.addEventListener('DOMContentLoaded', () => {
     updateNextCasePreview();
     // Direktstart eines bestimmten Falls, z.B. .../einsatz/?fall=rs_stroke_01 (für Lehrkräfte/Tests)
     const fall = new URLSearchParams(location.search).get('fall');
-    if (fall && getAllCases().some(c => c.id === fall)) startMission(fall);
+    if (fall && getAllCases().some(c => c.id === fall)) { startMission(fall); removeCaseFromUrl(); }
 });

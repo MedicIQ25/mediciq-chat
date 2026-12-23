@@ -1,8 +1,8 @@
 # Einsatz-Simulator Rettungssanitäter
 
 Der neue RS-Simulator liegt unter `public/einsatz/` und ist nach dem Deploy unter
-`https://ornate-chimera-b77016.netlify.app/einsatz/` erreichbar. Der bisherige Fallbeispiel-Simulator
-(`public/index.html`) bleibt unverändert unter `/` erreichbar, bis du in Webflow umstellst.
+`https://ornate-chimera-b77016.netlify.app/einsatz/` erreichbar. Der alte Fallbeispiel-Simulator
+(`public/index.html`) liegt noch unter `/`, ist auf der Webseite aber nirgends mehr eingebunden.
 
 ## Verhältnis zum NotSan-Simulator
 
@@ -20,6 +20,8 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
 | `public/einsatz/handy.css` | Handy-Ansicht unter 740 px (C5, Dez. 2026): Monitor oben fest, Reiter unten, Fenster als Blatt von unten, quer „Bitte hochkant halten“ |
 | `public/einsatz/js/handy.js` | Reiter unten (Patient · Maßnahmen · Akte · Übergabe), Streifen mit dem letzten Akteneintrag, Zähler ungelesener Einträge |
 | `public/einsatz/js/ton.js` | Töne am iPhone/iPad: Lautstärken werden eingehalten, Monitorton auch bei Lautlos-Schalter (`?ton=ios` stellt das am PC nach) |
+| `public/einsatz/rea/` | **Reanimation als eigenes Fenster** und die Übungsseite „Reanimation üben“ (gemeinsam mit NotSan, siehe unten) |
+| `public/einsatz/js/rs-rea.js` | Anschluss der Reanimation an den Einsatz: Lage hin, Ergebnis zurück |
 | `public/einsatz/js/geburt-fenster.js` | Geburtsfenster (gemeinsames Modul mit NotSan, dort `js/geburt-fenster.js`) |
 | `webflow/fallbeispiele-simulator.html` | Kopie des Code-Embeds auf der Webflow-Seite `/fallbeispiele` |
 | `public/einsatz/js/rs-actions.js` | **Maßnahmenkatalog** (nur RS-Kompetenz) und Konstanten |
@@ -41,8 +43,10 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
   Polstern in vorgefundener Stellung, Helmabnahme u.a.
 - **Notarzt:** Die Nachforderung ist ein zentraler Bewertungspunkt. Nach ca. 2,5 Minuten trifft der
   Notarzt ein, übernimmt fallabhängig die ärztliche Therapie (z.B. Glukose i.v., Naloxon,
-  Entlastungspunktion, Analgesie) und der Patient stabilisiert sich.
-- **Reanimation:** mit AED (Pads kleben, Analyse, Schock nur wenn empfohlen), Herzdruckmassage
+  Entlastungspunktion, Analgesie) und der Patient stabilisiert sich. Bei 76 der 89 Einsätze ist er Pflicht, siehe
+  „Wann der Notarzt Pflicht ist“.
+- **Reanimation:** mit AED (Pads kleben, Analyse, Schock nur wenn empfohlen) in einem eigenen Fenster, siehe
+  „Reanimation“. Kinder, Verletzte, Schwangere und Unterkühlte haben noch das bisherige Feld mit Herzdruckmassage
   und Beatmung selbst oder durch den Helfer; bei Kindern Hinweis auf 5 initiale Beatmungen/15:2.
 - **Pädiatrie** als eigene Kategorie.
 - **Automatische Pause** (C5): Anruf, App-Wechsel oder Sperrbildschirm halten den Einsatz an – Uhr,
@@ -53,6 +57,51 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
 - **Bewertung:** xABCDE-Teilnoten wie beim NotSan-Simulator, dazu fallentscheidende RS-Maßnahmen
   und Kontraindikationen je Fall, Verdachtsdiagnose, Zielklinik und Notarzt-Indikation.
   Die Auswertung zeigt zusätzlich die **Musterlösung** des Falls.
+
+## Wann der Notarzt Pflicht ist
+
+Pflicht bedeutet `naRequired: true` im Fall. Gezählt am 23.12.2026:
+
+| Thema | Pflicht | Ohne Pflicht |
+|---|---|---|
+| Internistisch | 19 | 1: `rs_hypo_int_01` (je nach Lage) |
+| Neurologisch | 15 | 5: `rs_tia_01`, `rs_tga_01`, `rs_psych_01`, `rs_psych_krampf`, `rs_ms_01` |
+| Trauma | 22 | 3: `rs_commotio_01`, `rs_auge_01`, `rs_biss_01` |
+| Pädiatrie | 17 | 3: `rs_misshandlung_01`, `rs_gruenholz_01`, `rs_appendizitis_kind` |
+| Geburt & Gyn | 3 | 1: `rs_gyn_04` |
+| **Zusammen** | **76** | **13** |
+
+- **Note:** Fehlt der Notarzt bei einem Pflicht-Einsatz, sind höchstens 67 % möglich, kommt der Ruf erst nach mehr als
+  5 Minuten, höchstens 88 %. Ohne Pflicht kostet der Ruf nichts, in der Auswertung steht nur ein Hinweis.
+- **Je nach Lage:** Steht `call_nef` in den `requiredActions` eines Einsatzes ohne Pflicht, ist der Notarzt einer von
+  mehreren richtigen Wegen. Das gibt es bisher nur bei der Unterzuckerung im Supermarkt (Glukose in den Mund oder Notarzt).
+- **Neu seit dem 23.12.2026 (von Daniel freigegeben):** Pflicht sind jetzt auch der Stromschlag in der Küche
+  (`rs_strom_01`), der Fahrradsturz mit 10 Jahren (`rs_sht_kind_01`), die Migräne am Arbeitsplatz (`rs_migraene_01`) und
+  der Bluthochdruck in der Arztpraxis (`rs_rr_01`). Beim Vorhofflimmern im Büro (`rs_vhf_01`) bleibt er Pflicht, das
+  Valsalva-Manöver ist gestrichen. Die Psychose in der Fußgängerzone (`rs_psych_01`) bleibt ohne Pflicht: „Polizei
+  dazurufen. Notarzt, wenn er sich nicht beruhigen lässt.“
+- **Beim Ändern:** `naRequired`, `fourS.support` und `lernziel` müssen zusammenpassen.
+
+## Reanimation
+
+Bricht ein Patient zusammen, öffnet `js/rs-rea.js` das Fenster aus `rea/`. Üben kann man es auch ohne Einsatz: Knopf
+„Reanimation üben“ auf der Startseite (`rea/index.html`).
+
+- **Dateien:** `rea/js`, `rea/*.css` und `rea/bilder` sind Kopien aus dem Repo `medicIQ-notsan-engine`, Ordner `rea/`.
+  Dort ändern und dann hierher kopieren. Nur `rea/index.html` ist eine eigene Datei (RS, immer dunkel). Aufbau, Zeiten
+  der Handgriffe und Belege stehen dort in `rea/README.md` und `rea/ZEITEN.md`.
+- **Für RS:** AED statt Rhythmus lesen, keine Medikamente, Zugang und Infusion vorbereiten. Der Notarzt kommt im
+  Fenster nach 4 Minuten, nicht nach 2,5, weil die Handgriffe dort so lange dauern wie in echt.
+- **Ursachen:** Nur zehn Fälle nennen eine. Für 18 Einsätze steht sie in `URSACHEN` in `rs-rea.js`, übernommen vom
+  gleichen Krankheitsbild im NotSan-Simulator.
+- **Wer es bekommt:** 40 Einsätze. Die übrigen 49 (Kinder, Verletzte außer Stromunfall, Schwangere, unter 35 °C)
+  behalten das bisherige Feld (`andereRegeln()`).
+- **Bewertung:** eigener Bereich in der Auswertung, „geht besser“ kostet 10 Punkte, „üben“ 20. Vorzeitig beenden kostet 40 Punkte in jeder Teilnote A bis E (höchstens 67 %, wie ein nicht gerufener Notarzt), „noch offen“ nichts. „Noch einmal“ im Fenster
+  ist Übung und zählt nicht.
+- **Zurück zum alten Stand:** in `index.html` die vier Skriptzeilen `rea/js/…` und `js/rs-rea.js` herausnehmen. Zum
+  Ausprobieren reicht `window.REA_TEST = { aus: true }` in der Konsole.
+- **Prüfen:** `node scripts/rea-anschluss-pruefen.js`, `node scripts/rea-fenster-pruefen.js`, im Browser
+  `node scripts/rea-browsertest.js`.
 
 ## Einbau in Webflow
 
@@ -70,6 +119,8 @@ eigene, komprimierte Kopien in `public/einsatz/assets/` (WebP statt PNG: ca. 2 M
 ### Zurück zum alten Simulator
 
 Der alte Fallbeispiel-Simulator bleibt unter `https://ornate-chimera-b77016.netlify.app/` erhalten.
+Seine Fälle (`netlify/functions/case-new.js`) haben noch die alten Notarzt-Regeln. Angeglichen sind dort nur acht
+Lernziele zu Schmerztherapie und Medikamenten.
 Zum Zurückstellen im Code-Embed der Webflow-Seite `/fallbeispiele` wieder diesen Code eintragen
 und die Seite veröffentlichen:
 
@@ -114,6 +165,17 @@ Das RS-Dashboard (`/dashboard`) zeigt die Werte so an:
 Alle Fälle stehen lesbar in `public/einsatz/js/rs-cases.js` (Kopfkommentar erklärt die Felder).
 Direktstart eines bestimmten Falls zum Testen oder für den Unterricht:
 `https://ornate-chimera-b77016.netlify.app/einsatz/?fall=rs_stroke_01`
+Den Link vor dem Öffnen kopieren: Nach dem Start verschwindet die Fallnummer aus der Adresse, damit „Neuen Einsatz
+starten“ auch wirklich einen anderen bringt. Auf der Webseite selbst (`/fallbeispiele?fall=…`) bleibt sie stehen.
+
+`fourS.safety` und `fourS.support` sind auch die richtigen Antworten in der Übergabe (Schritt T), die falschen kommen aus
+anderen Fällen. Gleiches deshalb immer im gleichen Wortlaut schreiben (`Keine Gefahr erkennbar.`), sonst stehen zwei
+richtige Antworten zur Wahl.
+
+Den Hintergrund wählt `sceneCategory`, das Bild dazu steht in `SCENE_BACKGROUNDS` in `js/rs-actions.js`, der Boden für die
+Reanimation in `BODEN` in `js/rs-rea.js`. Neu seit dem 23.12.2026 ist `supermarkt` (`assets/hintergrund-supermarkt.webp`)
+bei der Unterzuckerung und beim Krampfanfall (`rs_hypo_int_01`, `rs_krampf_01`). Die Übungskarte „Zusammenbruch an der
+Kasse“ nimmt den Ausschnitt `rea/bilder/ort-supermarkt.webp`.
 
 Welche Figur ein Fall zeigt, steht in `js/rs-figuren.js` (optional Feld `figur` im Fall, sonst nach Geschlecht und
 Alter). Die Bilder gehören nach `public/einsatz/assets/` (`patient-frau.webp`, `patient-schwangere.webp`,

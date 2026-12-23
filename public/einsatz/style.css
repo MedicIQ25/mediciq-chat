@@ -44,8 +44,14 @@ body, html {
 
 /* ---------------- STARTBILDSCHIRM ---------------- */
 #setup-area {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     min-height: 100%; gap: 30px; padding: 20px; overflow-y: auto;
+}
+/* Mittig, solange alles passt. In niedrigen Fenstern (Laptop) lagen Thema und „Einsatz starten“ sonst oben außerhalb
+   und waren nicht erreichbar. Wie im NotSan-Simulator, am Handy gilt handy.css. */
+@media (min-width: 740px) {
+    #setup-area > :first-child { margin-top: auto; }
+    #setup-area > :last-child { margin-bottom: auto; }
 }
 .setup-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 15px; width: 100%; max-width: 1100px; }
 #next-case-preview { width: 100%; max-width: 1100px; text-align: center; color: var(--text-lightgray); font-size: 0.95rem; min-height: 1.4em; }
@@ -78,6 +84,19 @@ select option { background: #1e2327; color: #fff; }
 select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 15px rgba(23, 146, 153, 0.35); }
 .start-btn { background: rgba(46, 204, 113, 0.15); border-color: rgba(46, 204, 113, 0.4); color: var(--ekg-green); font-weight: 600; cursor: pointer; }
 .start-btn:hover { background: var(--ekg-green); color: #000; box-shadow: 0 0 20px rgba(46, 204, 113, 0.4); transform: translateY(-1px); }
+
+/* „Reanimation üben“ direkt unter „Einsatz starten“ (führt zu rea/index.html). Petrol und ruhiger als der grüne Knopf. */
+.rea-zeile { flex: 1 1 100%; display: flex; justify-content: center; }
+.rea-knopf {
+    display: inline-flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 52px; padding: 7px 20px 7px 15px;
+    border: 1px solid rgba(23, 146, 153, 0.6); border-radius: 12px; background: rgba(23, 146, 153, 0.16);
+    color: #e2e8f0; text-decoration: none; line-height: 1.25; transition: background 0.2s ease, border-color 0.2s ease;
+}
+.rea-knopf:hover { background: rgba(23, 146, 153, 0.3); border-color: var(--accent); }
+.rea-knopf:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rea-knopf svg { width: 28px; height: 28px; flex: none; fill: none; stroke: #4fc3c9; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rea-knopf b { display: block; font-size: 1rem; font-weight: 600; }
+.rea-knopf small { display: block; font-size: 0.86rem; color: #a9b7c2; }
 
 /* ---------------- HAUPTOBERFLÄCHE ---------------- */
 #sim-interface { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; padding: 15px; gap: 15px; }

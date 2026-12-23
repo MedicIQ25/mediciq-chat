@@ -6,6 +6,8 @@
     <title>medicIQ – Einsatz-Simulator Rettungssanitäter</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="handy.css">
+    <!-- Reanimation im eigenen Fenster (Ordner rea/, Anschluss in js/rs-rea.js) -->
+    <link rel="stylesheet" href="rea/rea-fenster.css">
 </head>
 <body>
   <div id="app-container">
@@ -20,6 +22,14 @@
                 <option value="gyn">Geburt &amp; Gyn</option>
             </select>
             <button class="start-btn" onclick="startMission()">Einsatz starten</button>
+
+            <!-- Nur die Reanimation üben: eigene Seite (rea/index.html), zählt für keinen Einsatz -->
+            <div class="rea-zeile">
+                <a class="rea-knopf" href="rea/index.html">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3.8 15.2 3.8 9.3A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 8.2 2.1C20.2 15.2 12 20 12 20z"/><path d="m12.9 9-2.5 3.6h3.3L11.4 16"/></svg>
+                    <span><b>Reanimation üben</b><small>Ohne Einsatz, 3 bis 5 Minuten</small></span>
+                </a>
+            </div>
         </div>
 
         <div id="next-case-preview"></div>
@@ -466,6 +476,11 @@
   <script src="js/geburt-fenster.js"></script>
   <script src="js/rs-geburt.js"></script>
   <script src="js/rs-ui.js"></script>
+  <script src="rea/js/ekg-signal.js"></script>
+  <script src="rea/js/rea-daten.js"></script>
+  <script src="rea/js/rea-kern.js"></script>
+  <script src="rea/js/rea-fenster.js"></script>
+  <script src="js/rs-rea.js"></script>
   <script src="js/handy.js"></script>
 </body>
 </html>

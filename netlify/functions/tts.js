@@ -1,6 +1,7 @@
 // netlify/functions/tts.js
 const https = require('https');
 const { kiHeaders, kiPruefen } = require('./_shared/kiSchutz');
+const { stimmeModell } = require('./_shared/kiModelle');
 
 exports.handler = async (event) => {
   // CORS nur für die medicIQ-Seiten; Fehler kommen als JSON, die Sprachausgabe als MP3
@@ -44,6 +45,12 @@ exports.handler = async (event) => {
             res.on('data', d => chunks.push(d));
             res.on('end', () => {
                 const buffer = Buffer.concat(chunks);
+                // Fehler von OpenAI (z. B. Modell abgeschaltet) nicht als MP3 weitergeben
+                if (res.statusCode >= 400) {
+                    console.error('OpenAI-Fehler in tts:', res.statusCode, buffer.toString('utf8').slice(0, 300));
+                    resolve({ statusCode: 502, headers, body: JSON.stringify({ error: 'Die Vorlesestimme geht gerade nicht.' }) });
+                    return;
+                }
                 resolve({
                     statusCode: 200,
                     headers: audioHeaders,
@@ -54,12 +61,13 @@ exports.handler = async (event) => {
         });
 
         req.on('error', (e) => {
-            resolve({ statusCode: 500, headers, body: JSON.stringify({ error: e.message }) });
+            console.error('Fehler in tts:', e.message);
+            resolve({ statusCode: 500, headers, body: JSON.stringify({ error: 'Die Vorlesestimme geht gerade nicht.' }) });
         });
 
-        // Wir nutzen das Modell "tts-1" (High Speed) statt "tts-1-hd" (High Quality, aber langsam)
+        // Der Modellname steht in _shared/kiModelle.js
         req.write(JSON.stringify({
-            model: "tts-1-hd",
+            model: stimmeModell(),
             input: text,
             voice: selectedVoice,
             speed: 1.05 // Ein Hauch schneller (5%) wirkt oft natürlicher und spart Zeit
@@ -68,6 +76,7 @@ exports.handler = async (event) => {
     });
 
   } catch (error) {
-    return { statusCode: 500, headers, body: JSON.stringify({ error: error.message }) };
+    console.error('Fehler in tts:', error.message);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Die Vorlesestimme geht gerade nicht.' }) };
   }
 };

@@ -174,7 +174,8 @@ const SCENE_BACKGROUNDS = {
     pflegeheim: 'hintergrund-pflegeheim.webp', bad: 'hintergrund-bad.webp', wartezimmer: 'hintergrund-wartezimmer.webp',
     verkehrsunfall: 'hintergrund-verkehrsunfall.webp', baustelle: 'hintergrund-baustelle.webp', kueche: 'hintergrund-kueche.webp',
     garten: 'hintergrund-garten.webp', sport: 'hintergrund-sport.webp', wald: 'hintergrund-wald.webp', bar: 'hintergrund-bar.webp',
-    gleise: 'hintergrund-gleise.webp', skaterpark: 'hintergrund-skatepark.webp', reitstall: 'hintergrund-reitstall.webp'
+    gleise: 'hintergrund-gleise.webp', skaterpark: 'hintergrund-skatepark.webp', reitstall: 'hintergrund-reitstall.webp',
+    supermarkt: 'hintergrund-supermarkt.webp'
 };
 const RTW_BACKGROUND_FILE = 'hintergrund-rtw.webp';
 

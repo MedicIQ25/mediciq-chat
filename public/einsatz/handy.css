@@ -25,6 +25,8 @@
     .setup-row { flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
     .setup-row select { flex: 1 1 100%; min-height: 48px; font-size: 16px; }
     .setup-row .start-btn { flex: 1 1 100%; min-height: 52px; font-size: 1.05rem; }
+    .rea-knopf { width: 100%; justify-content: center; }
+    #next-case-preview { flex: none; } /* zweizeilig ragte der Satz in den Kasten darunter */
     .setup-info { padding: 16px 14px !important; max-width: 100% !important; box-sizing: border-box; }
     .setup-info h3 { font-size: 1.05rem; }
     .desc-grid { grid-template-columns: 1fr !important; gap: 8px !important; }
@@ -91,9 +93,9 @@
     #handy-letzter {
         flex: none; margin: 0; padding: 7px 10px; border-radius: 12px; cursor: pointer;
         background: rgba(23, 146, 153, 0.14); border: 1px solid rgba(23, 146, 153, 0.55);
-        color: var(--text-main, #e2e8f0); font-size: 0.82rem; line-height: 1.35;
-        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        color: var(--text-main, #e2e8f0); font-size: 0.82rem; line-height: 1.35; display: block;
     }
+    #handy-letzter span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     #handy-letzter:empty { display: none; }
 
     /* Reiterleiste unten */
@@ -137,7 +139,7 @@
     #ekg-image-display { width: 980px !important; max-width: none !important; max-height: none !important; }
     #eyes-container { overflow: hidden; }
     /* Unschärfe kostet am Handy bei jedem Monitorbild Rechenzeit – abdunkeln reicht */
-    #app-container *, [id$="-modal"], .modal-overlay, #gf-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    #app-container *, [id$="-modal"], .modal-overlay, #gf-overlay, #rea-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     /* C2: Bonus-Schild etwas kleiner und näher an die Ecke */
     #bonus-schild { top: 8px; right: 8px; font-size: 0.72rem; padding: 4px 9px 4px 7px; }
     #na-badge:not(.hidden) ~ #bonus-schild { top: 50px; }

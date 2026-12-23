@@ -76,7 +76,11 @@
         const text = e.textContent.replace(/\s+/g, ' ').trim();
         if (text !== letzter.dataset.text) {
             letzter.dataset.text = text;
-            letzter.textContent = text.replace(/^\[\d\d:\d\d\]\s*/, '');
+            // eigene Zeile darin: So schneidet „höchstens zwei Zeilen“ sauber ab. Aufklappbares (Protokoll) gehört nicht in den Streifen.
+            const kurz = e.cloneNode(true), zeile = document.createElement('span');
+            kurz.querySelectorAll('details').forEach(d => d.remove());
+            zeile.textContent = kurz.textContent.replace(/\s+/g, ' ').trim().replace(/^\[\d\d:\d\d\]\s*/, '');
+            letzter.replaceChildren(zeile);
         }
         if (neu && handy.matches && sim.dataset.ansicht !== 'akte') {
             ungelesen += neu;

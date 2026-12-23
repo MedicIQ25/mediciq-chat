@@ -2340,7 +2340,7 @@ trauma: [
           specialty: "trauma",
           story: "Einsatzstichwort: 'Offener Bruch'. Ort: Sportplatz. Ein Spieler (25) wurde gefoult. Der linke Unterschenkel steht im 90° Winkel ab, Knochen sichtbar.",
           intro_dialogue: "Schaut euch das nicht an! *Weint*... Mein Bein! Macht, dass es aufhört!",
-          target_outcome: "Sterile Abdeckung, DMS checken, Schienung in vorgefundener Lage (oder grob Längszug durch NA), Analgesie!",
+          target_outcome: "Sterile Abdeckung, DMS checken, Schienung in vorgefundener Lage (oder grob Längszug durch NA), Analgesie durch Notarzt/Notfallsanitäter!",
           vitals: { RR: "140/90", SpO2: 98, AF: 22, Puls: 115, BZ: 100, Temp: 36.8, GCS: 15 },
           scene_4s: {
             sicherheit: "-",
@@ -2738,7 +2738,7 @@ trauma: [
           specialty: "trauma",
           story: "Einsatzstichwort: 'Handverletzung durch Feuerwerk'. Ort: Straße (Silvester). Ein junger Mann (20) hält seine blutende Hand hoch. Ein Böller ist zu früh losgegangen.",
           intro_dialogue: "Meine Finger! Sind sie noch dran? Ich hör nichts mehr... es piept so im Ohr!",
-          target_outcome: "Blutung stillen (Druckverband, ggf. Tourniquet wenn arteriell spritzend), Amputat suchen?, Tinnitus beachten, Analgesie.",
+          target_outcome: "Blutung stillen (Druckverband, ggf. Tourniquet wenn arteriell spritzend), Amputat suchen?, Tinnitus beachten, Analgesie durch Notarzt/Notfallsanitäter.",
           vitals: { RR: "130/80", SpO2: 98, AF: 22, Puls: 115, BZ: 100, Temp: 36.6, GCS: 15 },
           scene_4s: {
             sicherheit: "Explosivstoffe? Eigenschutz.",
@@ -2838,7 +2838,7 @@ trauma: [
           specialty: "trauma",
           story: "Einsatzstichwort: 'Person in Zaun'. Ort: Vorgarten. Ein Maler ist von der Leiter gefallen und mit dem linken Oberschenkel auf einer Metallspitze des Zauns gelandet.",
           intro_dialogue: "Holt mich hier runter! Zieht es raus! Es tut so weh!",
-          target_outcome: "Fremdkörper NICHT entfernen! (Tamponiert Blutung), Stabilisieren (Polstern), Feuerwehr zur technischen Rettung (Zaun absägen), Analgesie.",
+          target_outcome: "Fremdkörper NICHT entfernen! (Tamponiert Blutung), Stabilisieren (Polstern), Feuerwehr zur technischen Rettung (Zaun absägen), Analgesie durch Notarzt/Notfallsanitäter.",
           vitals: { RR: "110/70", SpO2: 96, AF: 22, Puls: 110, BZ: 100, Temp: 36.5, GCS: 15 },
           scene_4s: {
             sicherheit: "Leiter sicher? Zaun stabil?",
@@ -2888,7 +2888,7 @@ trauma: [
           specialty: "trauma",
           story: "Einsatzstichwort: 'Tierbiss'. Ort: Park. Eine Joggerin (28) wurde von einem Schäferhund angegriffen. Sie hat Bisswunden am rechten Unterarm und an der rechten Wade.",
           intro_dialogue: "Der hat einfach zugebissen! Überall Blut... und ich glaube, da ist was abgerissen!",
-          target_outcome: "Wundversorgung, DMS (Nerven/Sehnen betroffen?), Impfstatus checken, Polizei (Hundesicherung?), Analgesie.",
+          target_outcome: "Wundversorgung, DMS (Nerven/Sehnen betroffen?), Impfstatus checken, Polizei (Hundesicherung?), Analgesie durch Notarzt/Notfallsanitäter.",
           vitals: { RR: "130/80", SpO2: 98, AF: 20, Puls: 105, BZ: 95, Temp: 37.0, GCS: 15 },
           scene_4s: {
             sicherheit: "Ist der Hund weg/gesichert? Besitzer vor Ort?",
@@ -3238,7 +3238,7 @@ trauma: [
           specialty: "paediatrisch",
           story: "Einsatzstichwort: 'Kindliche Atemnot'. Ort: Kinderzimmer, 23:00 Uhr. Die Mutter steht mit dem Kleinkind (2 Jahre) am offenen Fenster. Man hört schon an der Tür ein bellendes Husten.",
           intro_dialogue: "(Mutter): Er bekommt keine Luft! Er hat so komisch gehustet... wie ein Seehund! *Kind weint heiser*",
-          target_outcome: "Beruhigung (Eltern & Kind!), Kaltlufttherapie (Fenster/Kühlschrank), O2 nur bei Bedarf (Stress vermeiden), Cortison-Zäpfchen (NA/Eltern).",
+          target_outcome: "Beruhigung (Eltern & Kind!), Kaltlufttherapie (Fenster/Kühlschrank), O2 nur bei Bedarf (Stress vermeiden), Cortison-Zäpfchen (Eltern oder Notarzt/Notfallsanitäter).",
           vitals: { RR: "100/60", SpO2: 94, AF: 35, Puls: 130, BZ: 90, Temp: 37.8, GCS: 15 }, // HF 130 ist bei 2J normal bei Aufregung
           scene_4s: {
             sicherheit: "-",
@@ -3292,7 +3292,7 @@ trauma: [
           specialty: "paediatrisch",
           story: "Einsatzstichwort: 'Krampfanfall Kind'. Ort: Wohnzimmer. Ein 3-jähriges Kind liegt auf dem Sofa und schläft tief. Die Eltern sind völlig aufgelöst.",
           intro_dialogue: "(Vater): Er hat plötzlich die Augen verdreht und gezuckt! Er war ganz blau! Jetzt wird er nicht wach!",
-          target_outcome: "Beruhigung (Postiktale Phase), Fieber messen, Kühlung (Wadenwickel/Paracetamol), Transport zum Ausschluss Meningitis.",
+          target_outcome: "Beruhigung (Postiktale Phase), Fieber messen, Kühlung (Wadenwickel), Paracetamol-Zäpfchen durch Eltern oder Notarzt/Notfallsanitäter, Transport zum Ausschluss Meningitis.",
           vitals: { RR: "95/60", SpO2: 97, AF: 20, Puls: 110, BZ: 85, Temp: 39.8, GCS: 10 }, // Somnolent (postiktal) + Hochfieberhaft
           scene_4s: {
             sicherheit: "-",
@@ -3941,7 +3941,7 @@ trauma: [
           specialty: "paediatrisch",
           story: "Einsatzstichwort: 'Armverletzung'. Ort: Spielplatz. Ein 6-jähriger Junge ist vom Klettergerüst gefallen. Er hält seinen linken Unterarm, der 'gebogen' aussieht.",
           intro_dialogue: "Mein Arm! Er sieht so krumm aus! Mama!",
-          target_outcome: "DMS prüfen, SAM-Splint (Anmodellieren), Dreiecktuch, Kühlung, Schmerzsaft (Nurofen?), Transport.",
+          target_outcome: "DMS prüfen, SAM-Splint (Anmodellieren), Dreiecktuch, Kühlung, Analgesie durch Notarzt/Notfallsanitäter, Transport.",
           vitals: { RR: "110/70", SpO2: 99, AF: 24, Puls: 110, BZ: 95, Temp: 36.9, GCS: 15 },
           scene_4s: {
             sicherheit: "-",
@@ -4268,7 +4268,7 @@ trauma: [
           specialty: "paediatrisch",
           story: "Einsatzstichwort: 'Akute Atemnot'. Ort: Sporthalle. Ein 12-jähriger Junge sitzt nach dem Sportunterricht am Boden. Er hat sein Spray schon 5x genommen, es hilft nicht.",
           intro_dialogue: "*Kann nicht sprechen*... *nickt nur*... *Luftnot extrem*",
-          target_outcome: "Sofort O2, Verneblung (Salbutamol/Atrovent) via Maske, Zugang (NA), Kortison i.v., Oberkörper hoch, Beruhigung (Angst frisst O2!).",
+          target_outcome: "Sofort O2, Verneblung (Salbutamol/Atrovent) via Maske und Kortison durch Notarzt/Notfallsanitäter, Zugang (NA), Oberkörper hoch, Beruhigung (Angst frisst O2!).",
           vitals: { RR: "130/80", SpO2: 82, AF: 40, Puls: 150, BZ: 110, Temp: 36.8, GCS: 14 }, // Silent Chest Gefahr!
           scene_4s: {
             sicherheit: "-",
