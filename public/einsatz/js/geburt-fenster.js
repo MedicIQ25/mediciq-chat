@@ -44,6 +44,8 @@ const BPR6 = {
     abnabelText: 'nach etwa 1 Minute, 2 sterile Klemmen 15–20 cm vom Nabel, 5 cm Abstand',
     iv: true, fritsch: true, oxytocin: true
 };
+// SpO₂ am rechten Arm nach der Geburt. BPR S. 89, ebenso Berlin (SOP V 03), Bremen (S. 45), Schleswig-Holstein (S. 56); eigene Werte: Feld spo2
+const SPO2_BPR = 'Zielwerte: 2 min 60 %, 5 min 85 %, 10 min 90 %.';
 function nachBpr(name, extra, notiz) { return Object.assign({}, BPR6, { name, notiz: notiz || '' }, extra || {}); }
 
 const LAENDER = {
@@ -56,7 +58,7 @@ const LAENDER = {
     'Bayern': nachBpr('Bayern', null, 'Für Bayern gibt es keinen eigenen Geburts-Algorithmus – Maßstab sind die BPR der 6 Länder.'),
     'Niedersachsen': nachBpr('Niedersachsen', null, 'Für Niedersachsen gibt es keinen eigenen Geburts-Algorithmus – Maßstab sind die BPR der 6 Länder.'),
     'Saarland': nachBpr('Saarland', null, 'Für das Saarland gibt es keinen eigenen Geburts-Algorithmus – Maßstab sind die BPR der 6 Länder.'),
-    'Hessen': nachBpr('Hessen', null, 'Hessen regelt nur die Neugeborenenversorgung („Trocknen – wenn möglich verzögertes Abnabeln“) – für die Geburt selbst gelten die BPR der 6 Länder.'),
+    'Hessen': nachBpr('Hessen', { spo2: 'Akzeptable Werte in Hessen: 2 min 65 %, 5 min 85 %, 10 min 90 %. Vor der Klinik haben sie laut Hessen keine Bedeutung.' }, 'Hessen regelt nur die Neugeborenenversorgung („Trocknen – wenn möglich verzögertes Abnabeln“) – für die Geburt selbst gelten die BPR der 6 Länder.'),
     'Berlin': {
         name: 'Berlin', quelle: Q.berlin,
         lage: ['bequem', 'links'], lageText: 'bequeme Position nach Wunsch der Gebärenden, Linksseitenlage (SOP V 37)',
@@ -92,7 +94,8 @@ const LAENDER = {
         lage: ['bequem', 'links'], lageText: 'bequeme, situationsgerechte Lagerung (Vena-cava-Kompression beachten)',
         abnabelCm: ['10'], klemmen: null,
         abnabelText: 'bei ausreichender Atmung frühestens nach 1 Minute abklemmen, ca. 10 cm vom Kind',
-        iv: true, fritsch: false // TH S. 41: i.V.-Zugang und Infusion bei bevorstehender Geburt
+        iv: true, fritsch: false, // TH S. 41: i.V.-Zugang und Infusion bei bevorstehender Geburt
+        spo2: 'Zielwerte in Thüringen: 3 min 70–75 %, 5 min 80–85 %, 10 min 85–95 %.' // S. 67
     }, 'Thüringen regelt die Neugeborenenversorgung selbst – für die Geburt des Kindes gelten die BPR der 6 Länder.'),
     'Rheinland-Pfalz': {
         name: 'Rheinland-Pfalz', quelle: Q.rlp,
@@ -102,7 +105,8 @@ const LAENDER = {
         schulter: 'senken', schulterText: 'vordere Schulter durch Absenken des Kopfes (ohne Zug, bis Mitte Oberarm), hintere Schulter durch Anheben (ohne Zug)',
         abnabelCm: ['1520'], klemmen: [3],
         abnabelText: 'möglichst erst nach 1 Minute, Klemmen 20 cm vom Kind, 3 cm Abstand',
-        iv: true, fritsch: false, oxytocin: false
+        iv: true, fritsch: false, oxytocin: false,
+        spo2: 'Akzeptable Werte in Rheinland-Pfalz: 2 min 65 %, 5 min 85 %, 9 min 90 %.' // Algorithmus G 3, S. 87
     }
 };
 // RS-Simulator ohne Länderwahl: RS-Lektion + BPR; was ein Land ausdrücklich vorsieht, ist ebenfalls richtig.
@@ -704,7 +708,7 @@ function aktion(a) {
     } else if (a === 'spo2') {
         if (z.nb.spo2Ab !== null) return;
         z.nb.spo2Ab = s; schritt('spo2');
-        log('SpO₂-Sensor an der rechten Hand (präduktal). Zielwerte: 2 min 60 %, 5 min 85 %, 10 min 90 %.', 'ok');
+        log('SpO₂-Sensor an der rechten Hand (präduktal). ' + (regel.spo2 || SPO2_BPR), 'ok');
     } else if (a === 'spo2_fuss') {
         hinweis('spo2_fuss', 'SpO₂ beim Neugeborenen an der rechten Hand messen (präduktal) – nicht am Fuß.');
         log('Am Fuß misst du hinter dem Ductus arteriosus – die Werte sind dort zu niedrig. Beim Neugeborenen an der rechten Hand messen.', 'warn');
