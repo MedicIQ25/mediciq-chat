@@ -52,7 +52,7 @@ function vorher(weiter) {
 function karten() {
     q('#szenen').innerHTML = D.SZENEN.filter(s => s.fuer.includes(ROLLE)).map(s => {
         const g = wahl.geschafft[ROLLE + ':' + s.id] || {}, stand = g.ohne ? 'Ohne Hilfe geschafft' : g.mit ? 'Mit Hilfe geschafft' : '';
-        return '<article class="szene" data-ort="' + s.ort + '"><div class="bild" style="background-image:url(' + BILDER + 'patient-augen-zu-' + s.figur + '.webp),url(' + BILDER + 'patient-' + s.figur + '.webp),url(bilder/' + ORT[s.ort] + '.webp)"><span>' + s.ort + '</span></div><div class="text"><h2>' + s.titel + '</h2><p>' + s.wer + '</p>' + (stand ? '<p class="stand">' + stand + '</p>' : '') +
+        return '<article class="szene" data-ort="' + s.ort + '"><div class="bild" style="background-image:url(' + BILDER + 'patient-augen-zu-' + s.figur + '.webp),url(' + BILDER + 'patient-' + s.figur + '.webp),url(bilder/' + ORT[s.ort] + '.webp)"><small class="ki">Mit KI<br>erstellt</small><span>' + s.ort + '</span></div><div class="text"><h2>' + s.titel + '</h2><p>' + s.wer + '</p>' + (stand ? '<p class="stand">' + stand + '</p>' : '') +
             '<div class="wege"><button type="button" class="haupt" data-szene="' + s.id + '" aria-label="Üben: ' + s.titel + '">Üben</button><button type="button" data-szene="' + s.id + '" data-zeig="1" aria-label="Zusehen: ' + s.titel + '">Zusehen</button></div></div></article>';
     }).join('');
     document.querySelectorAll('[data-hilfe]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.hilfe === '1') === !!wahl.hilfe)));

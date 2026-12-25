@@ -142,6 +142,8 @@
     #app-container *, [id$="-modal"], .modal-overlay, #gf-overlay, #rea-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     /* C2: Bonus-Schild etwas kleiner und näher an die Ecke */
     #bonus-schild { top: 8px; right: 8px; font-size: 0.72rem; padding: 4px 9px 4px 7px; }
+    #ki-schild { left: 8px; bottom: 8px; }
+    .ki-satz { margin: -8px 0 16px; }
     #na-badge:not(.hidden) ~ #bonus-schild { top: 50px; }
 }
 

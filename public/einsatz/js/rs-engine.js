@@ -221,11 +221,27 @@ function addToLog(msg) {
         log.insertAdjacentHTML('beforeend', `<div class="log-entry">${timeStr} ${msg}</div>`);
         log.scrollTop = log.scrollHeight;
     }
+    merkeBedienfehler(msg);
     if (/🛑|KUNSTFEHLER|FATALER/.test(msg) && p && p.evaluation && p.evaluation.errorDetails) {
         // Formatierung (z.B. <span>) entfernen, in der Auswertung steht nur der Text. Ein Tag ist „<“ nur direkt vor
         // Buchstabe, /, ! oder ? - „GCS < 13“ ist Text und muss stehen bleiben.
         p.evaluation.errorDetails.push(msg.replace(/<[a-z\/!?][^>]*>?/gi, '').trim());
     }
+}
+// Ist medErrors im selben Bedienschritt gestiegen, merkt sich die Auswertung den Wortlaut der ⚠️-, ⛔-, ❌- und 🛑-Meldungen
+// aus der Akte und nennt den Fehler später beim Namen. Ohne Einfluss auf die Punktzahl.
+function merkeBedienfehler(msg) {
+    const ev = p && p.evaluation;
+    if (!ev || !ev.errorDetails) return;
+    if (!ev.schritt) {
+        const schritt = ev.schritt = { texte: [], anzahl: 0 };
+        setTimeout(() => {
+            schritt.anzahl = ev.medErrors - (ev.medErrorsGesehen || 0);
+            if (schritt.anzahl > 0) (ev.bedienfehler = ev.bedienfehler || []).push(schritt);
+            ev.medErrorsGesehen = ev.medErrors; ev.schritt = null;
+        }, 0);
+    }
+    if (/⚠️|⛔|❌|🛑|KUNSTFEHLER|FATALER/.test(msg)) ev.schritt.texte.push(msg);
 }
 function warnOnce(key, msg) { if (!p.warnedOnce[key]) { p.warnedOnce[key] = true; addToLog(msg); } }
 
@@ -297,6 +313,21 @@ function checkContra(token) {
     p.stressFactor += 0.3;
 }
 
+// Abbrechen kostet nichts (Daniel, Runde 6, 24.12.2026): Öffnet eine Maßnahme zuerst das Materialfenster, zählt ein Fehler erst mit „Maßnahme starten“
+// (confirmProc in rs-ui.js). „Mundraum inspizieren“ beginnt erst mit dem Leuchten (mundBeginnen in rs-ui.js).
+// Alle anderen Maßnahmen beginnen sofort beim Antippen, dort zählt er dann.
+function fehlerBeimBeginn(action) {
+    const t = action.token;
+    checkContra(t);
+    // Indikationsprüfungen (Hinweis + Fehlerpunkt, Maßnahme läuft trotzdem)
+    if (t === 'tourniquet' && !flag('criticalBleeding')) { addToLog(`⚠️ <span class="warn">INDIKATIONSFEHLER: Tourniquet ohne kritische (spritzende) Blutung!</span>`); p.evaluation.medErrors++; }
+    if ((t === 'beckenschlinge' || t === 'hws' || t === 'vakuum' || t === 'helm') && !isTrauma() && p.activeCase.id !== 'rs_bsv_01') {
+        addToLog(`⚠️ <span class="warn">INDIKATIONSFEHLER: ${escHtml(action.label)} ohne Trauma.</span>`); p.evaluation.medErrors++;
+    }
+}
+
+// Ist der Oberkörper noch bekleidet, beginnt die Maßnahme nicht. Es kommt nur der Hinweis, ohne Abzug (Runde 7, wie beim Abbrechen).
+const BEKLEIDET_OHNE_ABZUG = true;
 function processAction(tab, idx, delegated = false) {
     if (!p.activeCase || p.caseFinished) return;
     const action = ACTIONS[tab] && ACTIONS[tab][idx];
@@ -309,14 +340,15 @@ function processAction(tab, idx, delegated = false) {
     const lifesaving = /hws|tourniquet|druckverband|becken|blutung|x-check|dms|recap|fremdk/i.test(t);
     if (action.needsUpperSkin && p.isDressedUpper && !lifesaving) {
         addToLog(`⚠️ <span class="warn">Oberkörper ist bekleidet!</span> Entkleide zuerst den Oberkörper (Start-Tab).`);
-        p.evaluation.medErrors++; return;
+        if (!BEKLEIDET_OHNE_ABZUG) p.evaluation.medErrors++;
+        return;
     }
     if (action.needsLowerSkin && p.isDressedLower && !lifesaving) {
         addToLog(`⚠️ <span class="warn">Beine sind bekleidet!</span> Entferne zuerst die Hose (Start-Tab).`);
         p.evaluation.medErrors++; return;
     }
 
-    checkContra(t);
+    if (!action.needsMaterial && t !== 'mundraum') fehlerBeimBeginn(action); // sonst erst mit „Maßnahme starten“ (confirmProc) oder mit dem Leuchten (mundBeginnen)
 
     // Maßnahmen mit eigenem, interaktivem Fenster
     const modalMap = {
@@ -327,12 +359,6 @@ function processAction(tab, idx, delegated = false) {
         geburt_fenster: () => gynFensterStarten(false)
     };
     if (modalMap[t]) { modalMap[t](); return; }
-
-    // Indikationsprüfungen (Hinweis + Fehlerpunkt, Maßnahme läuft trotzdem)
-    if (t === 'tourniquet' && !flag('criticalBleeding')) { addToLog(`⚠️ <span class="warn">INDIKATIONSFEHLER: Tourniquet ohne kritische (spritzende) Blutung!</span>`); p.evaluation.medErrors++; }
-    if ((t === 'beckenschlinge' || t === 'hws' || t === 'vakuum' || t === 'helm') && !isTrauma() && p.activeCase.id !== 'rs_bsv_01') {
-        addToLog(`⚠️ <span class="warn">INDIKATIONSFEHLER: ${escHtml(action.label)} ohne Trauma.</span>`); p.evaluation.medErrors++;
-    }
 
     if (action.needsMaterial) { currentAction = action; currentActionDelegated = delegated; openMaterialModal(action); }
     else if (action.time) { startTimer(action, delegated); }
@@ -367,6 +393,8 @@ function applyO2() {
 // Befundtext eines Tokens aus dem Fall (oder Standardtext)
 function finding(token, fallback) { const f = p.activeCase.findings || {}; return f[token] || fallback || 'Unauffällig.'; }
 
+// „Betreuung“ bei einer Patientin: „Sie wirkt etwas ruhiger“ statt „Er“ (Runde 7, Wortlaut wie in rs-geburt.js)
+const BETREUUNG_PATIENTIN = true;
 function finalizeAction(action, delegated = false) {
     if (!p.activeCase || p.caseFinished) return;
     const c = p.activeCase;
@@ -385,7 +413,7 @@ function finalizeAction(action, delegated = false) {
 
     switch (t) {
         // ---------------- Lage / Anamnese ----------------
-        case 'psa': text = 'Schutzausrüstung angelegt (Handschuhe, bei Bedarf FFP2-Maske, Schutzbrille, Kittel).'; p.psa = true; break;
+        case 'psa': text = 'Schutzausrüstung angelegt (Handschuhe, bei Bedarf FFP2-Maske, Schutzbrille, Kittel, Helm).'; p.psa = true; break;
         case 'entkleiden_oben': p.isDressedUpper = false; if (!bekleidetLassen) hideLayer('layer-pullover'); text = 'Oberkörper entkleidet. Brustkorb frei.'; break;
         case 'entkleiden_unten': p.isDressedLower = false; if (!bekleidetLassen) hideLayer('layer-hose'); text = 'Beine entkleidet.'; break;
         case 'OPQRST':
@@ -401,7 +429,7 @@ function finalizeAction(action, delegated = false) {
                 rs_krupp_01: 'Das Kind bleibt auf dem Arm der Mutter, du erklärst ruhig. Das Weinen lässt nach, der Stridor wird leiser.',
                 rs_misshandlung_01: 'Du bleibst ruhig und sachlich, ohne Vorwürfe. Die Bezugsperson willigt in den Transport ein.'
             };
-            text = betreuungText[c.id] || (isPaed() ? 'Du beruhigst Kind und Eltern und erklärst jeden Schritt.' : 'Du sprichst ruhig mit dem Patienten und erklärst jeden Schritt. Er wirkt etwas ruhiger.');
+            text = betreuungText[c.id] || (isPaed() ? 'Du beruhigst Kind und Eltern und erklärst jeden Schritt.' : BETREUUNG_PATIENTIN && c.sex === 'w' ? 'Du sprichst ruhig mit der Patientin und erklärst jeden Schritt. Sie wirkt etwas ruhiger.' : 'Du sprichst ruhig mit dem Patienten und erklärst jeden Schritt. Er wirkt etwas ruhiger.');
             if (c.id === 'rs_krupp_01') { p.spo2 = Math.min(98, p.spo2 + 2); p.af = Math.max(26, p.af - 4); }
             break;
         }
@@ -668,20 +696,28 @@ function controlBleeding(token) {
     p.stressFactor = Math.max(1.0, p.stressFactor - 0.5);
 }
 
+// Ab wann der Blutdruck zu niedrig ist (oberer Wert). Kinder von 1 bis 9 Jahren: unter 70 + 2 × Alter, ab 10 Jahren unter 90
+// (Berlin, Medizinische Handlungsanweisungen 2026, SOP V 41; Daniel, Runde 6, 24.12.2026). Unter 1 Jahr ist nichts freigegeben, dort bleibt es bei 90.
+function rrGrenze() {
+    const c = p.activeCase, jahre = c.ageUnit === 'M' ? Math.floor(c.age / 12) : c.age;
+    return jahre >= 1 && jahre <= 9 ? 70 + 2 * jahre : 90;
+}
+// Freigegeben: Verlangt der Einsatz selbst „Oberkörper hoch“, warnt der Simulator nicht davor, und der Blutdruck fällt dadurch nicht zusätzlich.
+const OKH_VERLANGT_OHNE_WARNUNG = true;
+function okhZuNiedrig() {
+    if (OKH_VERLANGT_OHNE_WARNUNG && (p.activeCase.requiredActions || []).some(r => r.tokens.includes('okh'))) return false;
+    return p.rr_sys < rrGrenze();
+}
 function setPosition(t) {
     const c = p.activeCase;
     const prev = p.position;
     p.position = t === 'knierolle' ? 'knierolle' : t;
     if (t === 'okh') {
-        if (p.rr_sys < 90) warnOnce('okh_hypo', `⚠️ <span class="warn">Oberkörperhochlagerung bei Hypotonie verschlechtert den Kreislauf!</span>`);
+        if (okhZuNiedrig()) warnOnce('okh_hypo', `⚠️ <span class="warn">Oberkörperhochlagerung bei Hypotonie verschlechtert den Kreislauf!</span>`);
         return 'Oberkörper hochgelagert.';
     }
     if (t === 'schocklage') {
         if (c.vitals.stemi || c.lungSound === 'rasseln' || flag('copd') || c.id === 'rs_oedem_01') warnOnce('schock_kontra', `⚠️ <span class="warn">Schocklage bei Atemnot/kardialer Ursache verschlechtert die Atmung!</span>`);
-        if (isTrauma() && (flag('pelvic') || flag('spinal'))) {
-            p.evaluation.medErrors++;
-            addToLog(`⛔ <span class="critical">KUNSTFEHLER: Schocklage bei V.a. Becken-/Wirbelsäulenverletzung – flach lagern!</span>`);
-        }
         return 'Beine hochgelagert (Schocklage).';
     }
     if (t === 'flach') return 'Flach gelagert.';
@@ -740,11 +776,9 @@ function startCooling() {
     if (c.id === 'rs_hitze_01') { p.coolingActive = true; p.stressFactor = Math.max(1.0, p.stressFactor - 0.3); return 'Aktive Kühlung: Kleidung geöffnet, feuchte Tücher, Kühlpacks an Hals/Leiste/Achsel.'; }
     if (c.id === 'rs_fieber_01') { p.coolingActive = true; return 'Kind leicht entkleidet, lauwarme Wadenwickel angelegt.'; }
     if (c.id === 'rs_ana_01') return 'Stachel ausgekratzt, Einstichstelle mit Kühlpack gekühlt.';
-    // Verbrühung beim Kleinkind (ca. 15–20 % KOF): keine aktive Kühlung durch den Rettungsdienst (NotSan-Lektion 5.15, RS-Lektion 33)
-    if (c.id === 'rs_verbruehung_kind') return '<span class="warn">Kühlung begonnen – falsch: Der Rettungsdienst kühlt eine Verbrühung nicht aktiv; ein Kleinkind mit ca. 15–20 % KOF kühlt sehr schnell aus. Kühlung beenden, steril und trocken abdecken, warm halten.</span>';
+    // Verbrennung und Verbrühung: keine aktive Kühlung durch den Rettungsdienst (NotSan-Lektion 5.15, RS-Lektion 33)
     if (flag('burn')) {
-        if (isPaed()) { addToLog(`⚠️ <span class="warn">Kind: Kühlung nur kurz und lauwarm – Unterkühlungsgefahr!</span>`); }
-        return 'Kurz mit lauwarmem Wasser gekühlt (max. 10 Minuten, nur bei kleinen Flächen).';
+        return `<span class="warn">Kühlung begonnen – falsch: Der Rettungsdienst kühlt eine ${isPaed() ? 'Verbrühung nicht aktiv; ein Kleinkind mit ca. 15–20 % KOF' : 'Verbrennung nicht aktiv; ein Patient mit ca. 18 % KOF'} kühlt sehr schnell aus. Kühlung beenden, steril und trocken abdecken, warm halten.</span>`;
     }
     if (flag('fraktur') || c.id === 'rs_patella_01' || c.id === 'rs_trauma_arm') return 'Kühlpack mit Polsterung aufgelegt (nie direkt auf die Haut).';
     if (c.id === 'rs_exsikkose_01') { p.coolingActive = true; return 'Fenster geöffnet, Patientin aus der Hitze gebracht, feuchte Tücher.'; }
@@ -866,7 +900,7 @@ setInterval(() => {
 
     // Lagerung
     const noAirwayProtection = !(p.position === 'ssl' || p.airwayManaged || p.bvm);
-    if (p.position === 'okh') { if (p.spo2 < 96) p.spo2 += 0.15; if (p.rr_sys < 90) p.rr_sys -= 0.2; }
+    if (p.position === 'okh') { if (p.spo2 < 96) p.spo2 += 0.15; if (okhZuNiedrig()) p.rr_sys -= 0.2; }
     if (p.position === 'schocklage') {
         if (p.rr_sys < c.vitals.rr.split('/')[0] * 1 + 10) p.rr_sys += 0.25;
         if (c.vitals.stemi || c.lungSound === 'rasseln' || flag('copd')) { p.spo2 -= 0.4; p.hr += 0.3; }
@@ -1512,15 +1546,34 @@ function buildSinnhaftSummaryHtml() {
 // BEWERTUNG
 // ------------------------------------------------------------------------------------------
 const SCORE_EVENT_LETTER_LABELS = { X: 'X', A: 'A', B: 'B', C: 'C', D: 'D', E: 'E', SZENE: 'Szene', uebergreifend: 'Allgemein' };
-const SCORE_EVENT_LETTER_ORDER = ['X', 'A', 'B', 'C', 'D', 'E', 'SZENE', 'uebergreifend'];
-const XABCDE_CATEGORY_NAMES = { X: 'Blutungskontrolle', A: 'Atemweg', B: 'Atmung', C: 'Kreislauf', D: 'Neurologie', E: 'Exposure/Anamnese' };
 
 function reqFulfilled(r) { return r.tokens.some(t => t === 'o2_modal' ? (done('o2_applied') || p.bvm) : done(t)); }
+
+// ------------------------------------------------------------------------------------------
+// GEFAHREN AN DER EINSATZSTELLE: Dieselbe Gefahr kostet zusammen höchstens so viele Punkte (Daniel, 23.12.2026, r4-rs-gefahr)
+// ------------------------------------------------------------------------------------------
+const GEFAHR_GRENZE = {
+    // Kohlenmonoxid: Wohnung nicht verlassen 30 + Feuerwehr 20 + Erkundung 15 wären 65 Punkte für dasselbe Gas
+    rs_co_01: { an: true, hoechstens: 30, tokens: ['toggle_rtw', 'call_fw', '4s_check'] },
+    // Fließender Verkehr: Straße nicht verlassen 20 + Feuerwehr oder Polizei 15 + Erkundung 15 wären 50 (Daniel, Runde 6, 24.12.2026)
+    rs_abd_trauma: { an: true, hoechstens: 30, tokens: ['toggle_rtw', 'call_fw', 'call_pol', '4s_check'] }
+};
+// Der größte Abzug zählt zuerst. Was über die Grenze geht, kostet nichts und steht nur bei den Hinweisen (p.evaluation.ohneAbzug).
+function gefahrBegrenzen(events) {
+    const g = GEFAHR_GRENZE[p.activeCase.id], ohneAbzug = p.evaluation.ohneAbzug = [];
+    if (!g || !g.an) return events;
+    let frei = g.hoechstens;
+    events.filter(e => (e.tokens || []).some(t => g.tokens.includes(t))).sort((a, b) => b.weight - a.weight).forEach(e => {
+        e.weight = Math.min(e.weight, frei); frei -= e.weight;
+        if (!e.weight) ohneAbzug.push(Object.assign({ hoechstens: g.hoechstens }, e));
+    });
+    return events.filter(e => e.weight > 0);
+}
 
 function buildScoreEvents() {
     const c = p.activeCase;
     const events = [];
-    const push = (text, weight, letter, critical = false) => events.push({ text, weight, letter, critical });
+    const push = (text, weight, letter, critical = false, tokens) => events.push(Object.assign({ text, weight, letter, critical }, tokens ? { tokens } : {}));
     const disc = p.discovered;
     const wasUnconscious = c.vitals.gcs <= 8 || p.hadArrest;
 
@@ -1557,7 +1610,7 @@ function buildScoreEvents() {
     if (isTrauma() && !done('bodycheck') && !p.hadArrest) push('Kein Bodycheck beim Traumapatienten.', 30, 'E');
 
     // Szene / Organisation
-    if (!done('4s_check')) push('4S-Erkundung (Sicherheit, Szene, Sichtung, Support) nicht durchgeführt.', 15, 'SZENE');
+    if (!done('4s_check')) push('4S-Erkundung (Sicherheit, Szene, Sichtung, Support) nicht durchgeführt.', 15, 'SZENE', false, ['4s_check']);
     if (c.naRequired && !p.naCalled) push('Notarzt-Indikation nicht erkannt – kein Notarzt nachgefordert!', 40, 'uebergreifend', true);
     else if (c.naRequired && p.naCallTime && (p.naCallTime - p.evaluation.startTime) > 5 * 60000) push('Notarzt zu spät nachgefordert (> 5 min).', 15, 'uebergreifend');
     if (p.evaluation.rtwWithOpenBleeding) push('In den RTW verlegt, obwohl die kritische Blutung noch nicht versorgt war.', 30, 'SZENE');
@@ -1578,7 +1631,7 @@ function buildScoreEvents() {
     if (p.evaluation.selectedDepartment && !isDepartmentCorrect()) push(`Zielklinik „${p.evaluation.selectedDepartment}“ – passend wäre: ${c.department}`, 10, 'SZENE');
 
     // Fallentscheidende RS-Maßnahmen
-    (c.requiredActions || []).forEach(r => { if (!reqFulfilled(r)) push(`${r.text} – nicht durchgeführt.`, r.weight, r.letter, r.critical); });
+    (c.requiredActions || []).forEach(r => { if (!reqFulfilled(r)) push(`${r.text} – nicht durchgeführt.`, r.weight, r.letter, r.critical, r.tokens); });
     (c.contraActions || []).forEach(r => { if (p.evaluation.contraDone.includes(r.token)) push(`Kontraindiziert: ${r.text}`, r.weight, 'uebergreifend', true); });
 
     // Geburt & Gyn: zeitabhängige Punkte (z.B. zu früh abgenabelt) - nur im Thema 'gyn'
@@ -1588,11 +1641,12 @@ function buildScoreEvents() {
     const errs = [...new Set(p.evaluation.errorDetails || [])];
     if (errs.length) push(`${errs.length} kritische(r) Behandlungsfehler (siehe unten).`, Math.min(40, errs.length * 10), 'uebergreifend');
     if (p.evaluation.medErrors > 0) push(`${p.evaluation.medErrors}x Fehler bei Durchführung/Indikation von Maßnahmen.`, Math.min(30, p.evaluation.medErrors * 5), 'uebergreifend');
-    return events;
+    return gefahrBegrenzen(events);
 }
 
 function finishMission() {
     p.caseFinished = true;
+    p.evaluation.einsatzSekunden = elapsedSec();
     const events = buildScoreEvents();
     p.evaluation.scoreEvents = events;
     const sum = (l) => events.filter(e => e.letter === l).reduce((s, e) => s + e.weight, 0);
@@ -1604,7 +1658,7 @@ function finishMission() {
     ev.overallScore = Math.round((ev.scoreX + ev.scoreA + ev.scoreB + ev.scoreC + ev.scoreD + ev.scoreE) / 6);
 
     const prev = parseInt(storageGet('mediciq_rs_streak') || '0', 10) || 0;
-    ev.streak = ev.overallScore >= 90 ? prev + 1 : 0;
+    ev.streak = auswSerie(prev); // wächst nur, wenn nichts offen ist. Kleine Lücken (ab 90 %) lassen sie stehen, jeder Fehler beendet sie.
     storageSet('mediciq_rs_streak', String(ev.streak));
 
     stopAllSounds();
@@ -1621,6 +1675,7 @@ function finishMission() {
                     fallId: p.activeCase.id, kategorie: p.activeCategory, diagnose: p.activeCase.diagnosis,
                     dauerSekunden: Math.round(elapsedSec()),
                     fehlerLog: fehlerLog.length ? fehlerLog : ['Keine Fehler im Protokoll verzeichnet.'],
+                    luecke: (() => { try { return auswLuecke(); } catch (e) { return null; } })(), // Gruppe mit dem größten Abzug oder null
                     ...(p.rea ? { rea: ReaAnschluss.kurz() } : {})
                 }
             }, '*');
@@ -1636,22 +1691,442 @@ function isDepartmentCorrect() {
     const c = p.activeCase, sel = p.evaluation.selectedDepartment;
     return sel === c.department || (c.departmentAlt || []).includes(sel);
 }
-function getWeakestCategory() {
-    let best = null;
-    // nur Buchstaben mit eigenen Fehlern: Ein fehlender Notarzt zählt in A bis E gleich und ist keine Schwäche beim Atemweg
-    Object.keys(XABCDE_CATEGORY_NAMES).filter(l => p.evaluation.scoreEvents.some(e => e.letter === l)).forEach(l => { const v = p.evaluation['score' + l]; if (typeof v === 'number' && (!best || v < best.value)) best = { letter: l, name: XABCDE_CATEGORY_NAMES[l], value: v }; });
-    return best && best.value < 100 ? best : null;
-}
-
 // Notarzt als einer von mehreren richtigen Wegen (Unterzucker: Glukose in den Mund ODER Notarzt). Dann ist die
 // Nachforderung weder Pflicht noch überflüssig – Lob und Abzug kommen aus der Maßnahme selbst.
 function naAlternative(c) { return c.naRequired ? null : (c.requiredActions || []).find(r => r.tokens.includes('call_nef')) || null; }
 function naIndicationText(c) { return c.naRequired ? 'ja' : naAlternative(c) ? 'je nach Lage' : 'nicht zwingend'; }
 
+// Lektionen zum Nachlesen: Nummer -> [Adresse, Titel], Einsatz -> [Nummer, Abschnitt (#kapitel-N), Thema]
+const AUSW_LEKTIONEN = {
+    8: ["gefahrensituationen","Gefahrensituationen"],
+    14: ["airwaymanagement-und-narkose","Airwaymanagement und Narkose"],
+    15: ["reanimation","Reanimation"],
+    16: ["schock","Schock"],
+    17: ["wundbeurteilung-und-wundversorgung","Wundbeurteilung und Wundversorgung"],
+    18: ["rettungstechnik-lagerungsarten-immobilisation","Rettungstechnik, Lagerungsarten und Immobilisation"],
+    19: ["ekg-und-herzrhythmusstoerungen","EKG und Herzrhythmusstörungen"],
+    22: ["kardiozirkulatorische-notfaelle","Kardiozirkulatorische Notfälle"],
+    23: ["respiratorische-notfaelle","Respiratorische Notfälle"],
+    24: ["akutes-abdomen-und-metabolische-notfaelle","Akutes Abdomen und metabolische Notfälle"],
+    25: ["traumatologische-notfaelle","Traumatologische Notfälle"],
+    26: ["neurologische-notfaelle","Neurologische Notfälle"],
+    27: ["gynaekologische-notfaelle-und-geburtshilfe","Gynäkologische Notfälle und Geburtshilfe"],
+    28: ["paediatrische-notfaelle","Pädiatrische Notfälle"],
+    29: ["nephrologische-und-urologische-notfaelle","Nephrologische und urologische Notfälle"],
+    30: ["augen-und-hno-notfaelle","Augen- und HNO-Notfälle"],
+    31: ["psychiatrische-notfaelle","Psychiatrische Notfälle"],
+    32: ["toxikologische-notfaelle","Toxikologische Notfälle"],
+    33: ["thermische-notfaelle","Thermische Notfälle"],
+    34: ["ertrinkungs-und-tauchnotfaelle","Ertrinkungs- und Tauchnotfälle"]
+};
+const AUSW_NACHLESEN = {
+    rs_acs_hwi_01: [["22",5,"Akutes Koronarsyndrom (ACS)"]],
+    rs_copd_01: [["23",3,"COPD: akute Verschlechterung"]],
+    rs_lae_01: [["22",13,"Lungenembolie"]],
+    rs_oedem_01: [["22",7,"Lungenödem durch Herzschwäche"]],
+    rs_rr_01: [["22",8,"Hypertensiver Notfall"],["30",6,"Nasenbluten"]],
+    rs_ana_01: [["16",9,"Anaphylaktischer Schock"]],
+    rs_gi_01: [["24",3,"Magen-Darm-Blutungen"],["16",8,"Schock durch Volumenmangel"]],
+    rs_hyper_01: [["24",9,"Hyperglykämie und Ketoazidose"]],
+    rs_exsikkose_01: [["24",11,"Austrocknung (Exsikkose)"],["22",9,"Synkope"]],
+    rs_c2_01: [["32",8,"Alkoholvergiftung"]],
+    rs_hypo_int_01: [["24",10,"Unterzuckerung (Hypoglykämie)"]],
+    rs_pneumonie_01: [["23",8,"Lungenentzündung (Pneumonie)"],["16",13,"Septischer Schock und qSOFA"]],
+    rs_vhf_01: [["19",8,"Vorhofflimmern"]],
+    rs_gastro_01: [["24",11,"Magen-Darm-Infekt und Austrocknung"]],
+    rs_aorta_01: [["22",16,"Aortendissektion"]],
+    rs_kolik_01: [["29",5,"Nieren- und Harnleiterkolik"]],
+    rs_hitze_01: [["33",4,"Hitzschlag"]],
+    rs_ileus_01: [["24",5,"Darmverschluss (Ileus)"]],
+    rs_suizid_01: [["32",5,"Vergiftung mit Medikamenten"],["31",12,"Suizidalität"]],
+    rs_myokard_01: [["22",20,"Herzmuskelentzündung (Myokarditis)"]],
+    rs_stroke_01: [["26",5,"Schlaganfall erkennen: der FAST-Test"]],
+    rs_krampf_01: [["26",12,"Krampfanfall"]],
+    rs_icb_01: [["26",8,"Hirnblutung"]],
+    rs_hypo_neuro: [["24",10,"Unterzuckerung (Hypoglykämie)"]],
+    rs_meningitis: [["26",13,"Hirnhautentzündung (Meningitis)"]],
+    rs_opiat_01: [["32",9,"Opiate"],["14",6,"Beutel-Masken-Beatmung"]],
+    rs_co_01: [["32",13,"Kohlenmonoxid (CO)"]],
+    rs_delir_01: [["31",8,"Delir"]],
+    rs_sht_01: [["25",8,"Schweres Schädel-Hirn-Trauma"]],
+    rs_tia_01: [["26",4,"TIA"]],
+    rs_sepsis_01: [["16",13,"Septischer Schock und qSOFA"],["29",13,"Harnwegsinfekt und Urosepsis"]],
+    rs_psych_01: [["31",11,"Akute Psychose"]],
+    rs_bsv_01: [["26",14,"Bandscheibenvorfall"]],
+    rs_tumor_01: [["26",12,"Krampfanfall"]],
+    rs_trauma_arm: [["25",2,"Knochenbrüche"],["18",15,"Knochenbrüche ruhigstellen"]],
+    rs_ampu_01: [["17",10,"Amputationsverletzungen"]],
+    rs_shf_01: [["18",13,"Vakuummatratze"],["25",2,"Knochenbrüche"]],
+    rs_stich_01: [["25",11,"Spannungspneumothorax"],["25",12,"Offene Brustkorbwunden versorgen"]],
+    rs_poly_sturz: [["25",19,"Polytrauma"],["25",18,"Beckenbruch versorgen"]],
+    rs_brand_01: [["33",9,"Verbrennungen behandeln"]],
+    rs_commotio_01: [["25",8,"Leichtes Schädel-Hirn-Trauma"]],
+    rs_offen_tib_01: [["25",2,"Offene Knochenbrüche"],["18",15,"Knochenbrüche ruhigstellen"]],
+    rs_abd_trauma: [["25",13,"Bauchtrauma"]],
+    rs_quer_01: [["25",5,"Verletzungen der Wirbelsäule"],["18",1,"Helmabnahme"]],
+    rs_auge_01: [["30",2,"Offene Augenverletzungen"]],
+    rs_flail_chest: [["25",11,"Instabiler Brustkorb"]],
+    rs_sbb_01: [["30",8,"Zeichen einer Schädelbasisfraktur"],["25",9,"Schädel-Hirn-Trauma versorgen"]],
+    rs_femur_01: [["25",2,"Knochenbrüche"],["18",15,"Knochenbrüche ruhigstellen"]],
+    rs_hanging_01: [["25",25,"Erhängen und Strangulation"]],
+    rs_blast_01: [["25",26,"Explosionsverletzungen"],["17",10,"Amputationsverletzungen"]],
+    rs_strom_01: [["33",13,"Stromunfälle"]],
+    rs_pfaehlung_01: [["17",9,"Fremdkörper in der Wunde"]],
+    rs_biss_01: [["17",1,"Wundarten: Bisswunde"],["17",4,"Wundinfektion und Tetanus"]],
+    rs_evisz_01: [["25",15,"Offene Bauchverletzung"]],
+    rs_open_pneu: [["25",12,"Offene Brustkorbwunden versorgen"]],
+    rs_patella_01: [["25",1,"Ausgerenkte Gelenke (Luxation)"]],
+    rs_acid_01: [["30",1,"Verätzungen am Auge"]],
+    rs_scalp_01: [["17",7,"Kopfwunden"],["17",10,"Amputationsverletzungen"]],
+    rs_krupp_01: [["28",6,"Pseudokrupp"]],
+    rs_fieber_01: [["28",10,"Fieberkrampf"]],
+    rs_baby_sturz: [["25",8,"Schädel-Hirn-Trauma"]],
+    rs_exsikk_kind: [["28",8,"Austrocknung beim Kind (Exsikkose)"]],
+    rs_aspiration_01: [["28",4,"Verschluckter Fremdkörper"]],
+    rs_meningokokken_01: [["26",13,"Meningokokken-Infektion"],["16",13,"Septischer Schock"]],
+    rs_ana_kind: [["16",9,"Anaphylaktischer Schock"]],
+    rs_intox_kind: [["32",16,"Vergiftungen bei Kindern"],["32",15,"Verätzungen durch Verschlucken"]],
+    rs_drowning_01: [["34",3,"Ertrinkungsunfall"]],
+    rs_misshandlung_01: [["28",13,"Kindesmisshandlung"]],
+    rs_sids_01: [["15",17,"Reanimation im Kindesalter"],["28",11,"Plötzlicher Kindstod (SIDS)"]],
+    rs_dm_typ1_kind: [["24",9,"Hyperglykämie und Ketoazidose"]],
+    rs_verbruehung_kind: [["33",9,"Verbrennungen und Verbrühungen behandeln"]],
+    rs_gruenholz_01: [["25",2,"Knochenbrüche"],["18",15,"Knochenbrüche ruhigstellen"]],
+    rs_appendizitis_kind: [["24",6,"Blinddarmentzündung (Appendizitis)"]],
+    rs_sht_kind_01: [["25",8,"Schädel-Hirn-Trauma"]],
+    rs_hoden_01: [["29",10,"Hodentorsion"]],
+    rs_c2_jugend_01: [["32",8,"Alkoholvergiftung"]],
+    rs_asthma_status_kind: [["28",15,"Asthma beim Kind"]],
+    rs_gyn_01: [["27",12,"Notgeburt: Ablauf und deine Rolle"],["27",13,"Versorgung des Neugeborenen"]],
+    rs_gyn_02: [["27",7,"Eklampsie"]],
+    rs_gyn_03: [["27",5,"Plazentalösung und Placenta praevia"],["27",6,"Blutung in der Spätschwangerschaft versorgen"]],
+    rs_gyn_04: [["27",8,"Vena-cava-Kompressionssyndrom"]]
+};
+// Fehler mit eigenem Thema -> [Lektion, Abschnitt, Thema]. Geprüft wird „Titel | Erklärung“ des Punkts, die erste passende Zeile gilt.
+const AUSW_THEMEN = [
+    [/^Reanimation: Erkennen/, ['15', 7, 'Der Basischeck']],
+    [/^Reanimation: Drücken/, ['15', 8, 'Thoraxkompression']],
+    [/^Reanimation: (AED|Rhythmus)/, ['15', 10, 'Stromtherapie mit dem AED']],
+    [/^Reanimation: Atemweg/, ['15', 9, 'Beatmung']],
+    [/^Reanimation: Ursache/, ['15', 2, 'Ursachen im Überblick']],
+    [/^Reanimation: Team/, ['15', 11, 'Übergang zur erweiterten Versorgung']],
+    [/^Reanimation vorzeitig beendet/, ['15', 4, 'Wann nicht reanimiert wird']],
+    [/^Reanimation/, ['15', 5, 'Basismaßnahmen der Reanimation (BLS)']]
+];
+
+// ------------------------------------------------------------------------------------------
+// AUSWERTUNG: Gruppen, Reihenfolge, Nachlesen (dieselbe Reihenfolge wie im NotSan-Simulator, r4-fenster und r4-lektionen)
+// ------------------------------------------------------------------------------------------
+// Jeder Abzug gehört zu genau einer Gruppe. Genannt wird die Gruppe, die in der Gesamtnote am meisten gekostet hat.
+// Die Punktzahl rechnet allein finishMission() – hier wird nichts neu bewertet, nur sortiert und benannt.
+// Schlüssel = Feld „luecke“ in der Nachricht an die Website. Reihenfolge = Vorrang bei gleichen Kosten.
+const AUSW_GRUPPEN = {
+    behandlung: { schild: 'Behandlungsfehler', satz: 'haben dich Behandlungsfehler' },
+    x: { schild: 'X Blutung', satz: 'hat dich X (Blutungskontrolle)' },
+    a: { schild: 'A Atemweg', satz: 'hat dich A (Atemweg)' },
+    b: { schild: 'B Atmung', satz: 'hat dich B (Atmung)' },
+    c: { schild: 'C Kreislauf', satz: 'hat dich C (Kreislauf)' },
+    d: { schild: 'D Bewusstsein', satz: 'hat dich D (Bewusstsein)' },
+    diagnose: { schild: 'Diagnose', satz: 'hat dich die falsche Diagnose' },
+    sicherheit: { schild: 'Sicherheit', satz: 'hat dich die Sicherheit am Einsatzort' },
+    organisation: { schild: 'Organisation', satz: 'hat dich die Organisation' },
+    klinik: { schild: 'Klinik', satz: 'hat dich die falsche Klinik' },
+    betreuung: { schild: 'Betreuung', satz: 'hat dich die Betreuung' },
+    e: { schild: 'E Untersuchung', satz: 'hat dich E (Untersuchung)' }
+};
+// Reihenfolge in der Liste „Weitere Fehler und vergessene Maßnahmen“
+const AUSW_FOLGE = ['x', 'a', 'b', 'c', 'd', 'e', 'behandlung', 'betreuung', 'diagnose', 'klinik', 'sicherheit', 'organisation'];
+const AUSW_SCHWER = /🛑|KUNSTFEHLER|FATALER/; // diese Meldungen stehen auch in errorDetails
+const AUSW_SAMMEL = /^\d+ kritische\(r\) Behandlungsfehler|^\d+x Fehler bei Durchführung/;
+function auswGruppe(e) {
+    const t = String(e.text || '');
+    if (/^Verdachtsdiagnose „/.test(t)) return 'diagnose';
+    if (/^Zielklinik „/.test(t)) return 'klinik';
+    if (/^Kontraindiziert: /.test(t) || AUSW_SAMMEL.test(t)) return 'behandlung';
+    if (/^[XABCDE]$/.test(e.letter)) return e.letter.toLowerCase();
+    if (/^Reanimation vorzeitig beendet/.test(t)) return 'c'; // zählt in A bis E, gehört aber zum Kreislauf und nicht zur Betreuung (wie im NotSan-Simulator)
+    if (auswSicherheit(e)) return 'sicherheit';
+    return e.letter === 'SZENE' || /Notarzt/.test(t) ? 'organisation' : 'betreuung';
+}
+
+// --- Sicherheit: Erkundung, Schutzkleidung, Feuerwehr, Polizei und „Gefahrenbereich verlassen“ (Kohlenmonoxid, Straße) ---
+// Jede Zeile: Woran der Abzug zu erkennen ist -> Stelle in RS-Lektion 8 zum Nachlesen. Die erste passende Zeile gilt.
+// eigen: false = eine Pflicht, aber keine Gefahr für dich selbst. Dann gibt es keinen Link und nicht „Eigenschutz geht vor!“.
+const AUSW_SICHERHEIT = [
+    { token: 'call_pol', muster: /Suizidversuch/, eigen: false },
+    { token: 'call_fw', muster: /technischen Rettung/, eigen: false },
+    { token: 'call_pol', muster: /Hund/, stelle: ['8', 3, 'Häufige Gefahren im Rettungsdienstalltag'] },
+    { token: 'call_fw', muster: /CO-Messung/, stelle: ['8', 3, 'Häufige Gefahren: Kohlenmonoxid'] },
+    { token: 'call_fw', stelle: ['8', 0, 'Gefahren an der Einsatzstelle'] }, // Straße: Feuerwehr oder Polizei
+    { token: 'call_pol', stelle: ['8', 4, 'Gewalt gegen Einsatzkräfte'] },
+    { token: 'psa', stelle: ['8', 2, 'Persönliche Schutzausrüstung'] },
+    { token: '4s_check', stelle: ['8', 1, 'Das Gefahrenschema'] },
+    { token: 'toggle_rtw', muster: /^Gefahrenbereich verlassen/, stelle: ['8', 3, 'Häufige Gefahren: Kohlenmonoxid'] },
+    { token: 'toggle_rtw', muster: /Gefahrenbereich/, stelle: ['8', 0, 'Gefahren an der Einsatzstelle'] }
+];
+function auswSicherheit(e) {
+    return e.letter === 'SZENE' && AUSW_SICHERHEIT.find(s => (e.tokens || []).includes(s.token) && (!s.muster || s.muster.test(e.text))) || null;
+}
+
+// Was jeder Abzug in der Gesamtnote gekostet hat, in Prozentpunkten: Der Verlust jeder Teilnote wird auf die Abzüge
+// verteilt, die sie getroffen haben (X nur eigene, A bis E eigene und übergreifende).
+function auswKosten() {
+    const events = p.evaluation.scoreEvents || [], kosten = new Map(events.map(e => [e, 0]));
+    ['X', 'A', 'B', 'C', 'D', 'E'].forEach(b => {
+        const note = p.evaluation['score' + b], treffer = events.filter(e => e.letter === b || (b !== 'X' && !/^[XABCDE]$/.test(e.letter)));
+        const summe = treffer.reduce((s, e) => s + e.weight, 0);
+        if (typeof note !== 'number' || note >= 100 || summe <= 0) return;
+        treffer.forEach(e => kosten.set(e, kosten.get(e) + (100 - note) * e.weight / summe / 6));
+    });
+    return kosten;
+}
+function auswProzent(k) { return !(k > 0.05) ? '' : k < 1 ? 'unter −1 %' : `−${Math.ceil(k - 0.500001)} %`; } // 12,5 wird 12: Mit der Note daneben (88 %) sind es genau 100
+
+// --- Wortlaut: aus einem Eintrag wird eine kurze Überschrift und eine Erklärung ---
+function auswTeilen(text) {
+    const t = String(text).replace(/!!+/g, '!').trim(), ab0 = (/^(Vergessen|Kontraindiziert|Reanimation): /.exec(t) || [''])[0].length, stellen = [];
+    const suche = (muster, laenge) => { const m = muster.exec(t.slice(ab0)); if (!m) return; const ab = ab0 + m.index + (m[1] || '').length; if (ab >= ab0 + 6 && ab + laenge < t.length) stellen.push([ab, ab + laenge]); };
+    suche(/! (?=[^\s(])/, 2);
+    suche(/((?<!\p{L})(?!(?:bzw|ca|ggf|evtl|inkl|mind|max)\.)[a-zäöüßA-ZÄÖÜ0-9%)“]*[a-zäöüß0-9%)“]{2})\. (?=[A-ZÄÖÜ„])/u, 2);
+    suche(/: (?!\()/, 2);
+    suche(/ – /, 3);
+    const klammer = t.indexOf(' (', ab0); // „Titel (Erklärung)“ – nur, wenn die Klammer bis zum Ende reicht
+    if (klammer > ab0 + 5 && /\)[.!]?$/.test(t) && t.length - klammer > 17 && t.indexOf(')', klammer) >= t.length - 2) stellen.push([klammer, klammer + 2]);
+    if (!stellen.length) return { titel: t.replace(/[.!:]+$/, ''), text: '' };
+    const [ab, bis] = stellen.sort((x, y) => x[0] - y[0])[0];
+    let rest = t.slice(bis).trim(); if (t.slice(ab, bis) === ' (') rest = rest.replace(/\)([.!]?)$/, '$1');
+    rest = rest.charAt(0).toUpperCase() + rest.slice(1);
+    return { titel: t.slice(0, ab).trim(), text: /[.!?“]$/.test(rest) ? rest : rest + '.' };
+}
+// Meldungen aus der Akte beginnen mit dem Namen des Knopfs („Zu trinken geben: KUNSTFEHLER: …“). Als Überschrift klänge er wie ein Rat. Deshalb steht dort,
+// was falsch war. Jede Zeile: Anfang der Meldung -> Anfang der Überschrift. Alle Zeilen laufen nacheinander.
+const AUSW_MELDUNG = [
+    [/^([^:]{3,70}: )?(KUNSTFEHLER|FATALER FEHLER|INDIKATIONSFEHLER): /, ''],
+    [/^([^:]{3,60}) anlegen: Falscher Ort \(/, '$1 am falschen Ort ('],
+    [/^[^:]{3,70}: (?=Schiene am falschen Körperteil)/, ''],
+    // Diese beiden Meldungen nennen die Maßnahme nicht, als Überschrift wären sie unverständlich
+    [/^Bewusstseinsgetrübter Patient – (?=Aspirationsgefahr beim Trinken)/, 'Zu trinken gegeben trotz Bewusstseinsstörung – '],
+    [/^Schutzreflexe vorhanden! (?=Massives Würgen)/, 'Guedel-Tubus trotz Schutzreflexen – ']
+];
+function auswMeldung(t) {
+    // Ein Tag ist „<“ nur direkt vor Buchstabe, /, ! oder ? – „GCS < 13“ ist Text und bleibt stehen (wie in addToLog).
+    const klar = String(t).replace(/<[a-z\/!?][^>]*>?/gi, '').replace(/[\u2705\u26A0\u26D4\u{1F6D1}\u274C]\uFE0F?/gu, '').replace(/\s+/g, ' ').trim();
+    return AUSW_MELDUNG.reduce((s, [muster, neu]) => s.replace(muster, neu), klar);
+}
+// Wortlaut nur im Fenster. Falldaten, Akte, PDF und fehlerLog bleiben, wie sie sind. Die erste passende Zeile gilt.
+const AUSW_WORTLAUT = [
+    // Geteilt klänge die Erklärung, als wäre es geschehen: „Vergessen: Eigenschutz | Polizei … nachgefordert.“
+    { muster: /^Vergessen: Gefahrenbereich verlassen \(Patientin in den RTW gebracht\)$/, titel: 'Vergessen: Patientin aus dem Gefahrenbereich in den RTW bringen' },
+    { muster: /^Vergessen: Eigenschutz: Polizei bei aggressivem Patienten nachgefordert$/, titel: 'Vergessen: Polizei nachfordern (aggressiver Patient)' },
+    { muster: /^Vergessen: Feuerwehr zur CO-Messung\/Lüftung nachgefordert$/, titel: 'Vergessen: Feuerwehr nachfordern (Kohlenmonoxid messen und lüften)' },
+    { muster: /^Vergessen: Nachgeburt nicht abgewartet, Plazenta kommt mit in die Klinik$/, titel: 'Vergessen: Losfahren, ohne auf die Nachgeburt zu warten', text: 'Kommt die Plazenta, nimmst du sie mit in die Klinik.' },
+    // Sepsis im Pflegeheim: Die Schocklage bringt hier keine Punkte, weil der Bauch wehtut (5-B-Regel)
+    { muster: /^Vergessen: Flach gelagert bei niedrigem Blutdruck$/, titel: 'Vergessen: Flach lagern bei niedrigem Blutdruck', text: 'Keine Schocklage, weil der Bauch wehtut.' },
+    // Ein Verbot oder eine Regel hinter „Kontraindiziert:“ hieße das Gegenteil: „Kontraindiziert: Keine Flüssigkeit zu trinken geben“
+    { muster: /^Kontraindiziert: (?=Keine |Rückenschläge\/Heimlich nur bei )/, ersatz: '' },
+    // „Kontraindiziert: Wendl-Tubus bei V.a. Schädelbasisbruch ist absolut kontraindiziert!“ sagt dasselbe zweimal
+    { muster: /^(Kontraindiziert: .+?) ist (?:absolut )?kontraindiziert(?=[ !.]|$)/, ersatz: '$1' },
+    // Abzüge aus dem Geburtsfenster beginnen mit „C-Fehler: “, „Therapie-Fehler: “ … Der Buchstabe steht schon als Gruppe darüber.
+    { muster: /^(?:[XABCDE]|SZENE|Therapie)-Fehler: /, ersatz: '' }
+];
+function auswWortlaut(t) {
+    const w = AUSW_WORTLAUT.find(x => x.muster.test(t));
+    return !w ? auswTeilen(t) : w.titel ? { titel: w.titel, text: w.text || '' } : auswTeilen(t.replace(w.muster, w.ersatz));
+}
+function auswText(e) {
+    const t = String(e.text || ''), fertig = r => Object.assign({ kunst: false }, r);
+    const falsch = /^(Verdachtsdiagnose|Zielklinik) „(.*)“ – (?:richtig|passend) wäre: (.*)$/.exec(t);
+    if (falsch) return fertig({ titel: falsch[1] === 'Zielklinik' ? 'Falsche Klinik' : 'Falsche Diagnose', text: `Richtig: ${falsch[3]}. Gewählt: ${falsch[2]}.` });
+    const rea = /^Reanimation, ([^:]+): (.*)$/.exec(t);
+    if (rea) return fertig({ titel: `Reanimation: ${rea[1]}`, text: rea[2], rea: true });
+    const offen = /^(.*) – nicht durchgeführt\.$/.exec(t); // Pflicht-Maßnahmen heißen in den Falldaten „12-Kanal-EKG geschrieben …“
+    return fertig(auswWortlaut(offen ? 'Vergessen: ' + offen[1] : t));
+}
+// „2 kritische(r) Behandlungsfehler (siehe unten)“ und „3x Fehler bei Durchführung …“: ein Punkt je Fehler, beim Namen.
+// Ein 🛑-Fehler steckt in beiden Zeilen, auswPunkte() macht daraus wieder einen Punkt.
+function auswEinzelfehler(e) {
+    const ev = p.evaluation, punkt = (t, anteil, kunst) => Object.assign(auswTeilen(auswMeldung(t)), { kunst, anteil });
+    if (/^\d+ kritische/.test(e.text)) { const texte = [...new Set(ev.errorDetails || [])]; return texte.map(t => punkt(t, 1 / texte.length, true)); }
+    const schritte = (ev.bedienfehler || []).filter(s => s.texte.length), benannt = schritte.reduce((s, x) => s + x.anzahl, 0), liste = [];
+    schritte.forEach(s => { // Meldungen mit 🛑 haben Vorrang: Sie nennen den eigentlichen Fehler
+        const schwer = s.texte.filter(t => AUSW_SCHWER.test(t)), texte = [...new Set(schwer.length ? schwer : s.texte)];
+        texte.forEach(t => liste.push(punkt(t, s.anzahl / ev.medErrors / texte.length, !!schwer.length)));
+    });
+    const rest = ev.medErrors - benannt;
+    if (liste.length && rest > 0) liste.push({ titel: `${rest} ${rest === 1 ? 'weiterer' : 'weitere'} Fehler bei Durchführung oder Indikation`, text: '', kunst: false, anteil: rest / ev.medErrors });
+    return liste;
+}
+
+// Derselbe Fehlgriff steht in den Falldaten als Gegenanzeige (contraActions) UND meldet sich im Einsatz als schwerer Fehler.
+// Im Fenster wird daraus ein Punkt, die Kosten zählen zusammen. Token der Gegenanzeige -> Anfang der Fehlermeldung.
+const AUSW_DIESELBE_SACHE = { wendel: /^Wendl-Tubus bei V\.a\. Schädelbasisbruch/, kind_ziehen: /^Niemals am Kopf des Kindes ziehen/ };
+function auswDoppelteVereinen(punkte) {
+    (p.activeCase?.contraActions || []).filter(r => AUSW_DIESELBE_SACHE[r.token]).forEach(r => {
+        const kontra = punkte.find(x => x.e.text === `Kontraindiziert: ${r.text}`), fehler = punkte.find(x => x.kunst && AUSW_DIESELBE_SACHE[r.token].test(x.titel));
+        if (!kontra || !fehler) return;
+        kontra.kosten += fehler.kosten; kontra.kunst = true; kontra.text = kontra.text || fehler.text;
+        punkte.splice(punkte.indexOf(fehler), 1);
+    });
+    return punkte;
+}
+
+// Ein vergessener Messwert steht nur dann bei den entscheidenden Punkten, wenn genau dieser Wert bei diesem Patienten gefährlich
+// war. Sonst ist er Standard. Dieselben Grenzen wie im NotSan-Simulator (SAA/BPR 2025, S. 76, 108, 129, 134 und 158).
+// Es zählt der Wert aus den Falldaten. Welche Maßnahmen entscheidend sind (EKG, BE-FAST …), steht schon dort (critical).
+const AUSW_MESSWERT = /^(Atemfrequenz|SpO₂|Puls|Blutdruck|GCS|Blutzucker|Temperatur)[^ ]* nicht (gemessen|gezählt|erhoben)/;
+function auswMesswert(e) { return !p.hadArrest && (AUSW_MESSWERT.exec(e.text || '') || [])[1] || ''; }
+function auswMesswertEntscheidend(wert) {
+    const v = p.activeCase?.vitals || {}, kind = isPaed(), ausser = (zahl, von, bis) => Number.isFinite(zahl) && (zahl < von || zahl > bis);
+    switch (wert) {
+        case 'SpO₂': return ausser(v.spo2, 90, 100);
+        // Für Kinder gelten hier andere Grenzen, deshalb zählen diese drei dort als Standard
+        case 'Atemfrequenz': return !kind && ausser(v.af, 8, 30);
+        case 'Puls': return !kind && ausser(v.hr, 40, 130);
+        case 'Blutdruck': return !kind && ausser(parseInt(v.rr, 10), 91, 200);
+        case 'GCS': return v.gcs < 15;
+        case 'Blutzucker': return v.gcs < 15 || ausser(v.bz, 60, kind ? 200 : 250);
+        case 'Temperatur': return ausser(v.temp, 35.1, 39);
+    }
+    return false;
+}
+
+// Nicht freigegeben, deshalb aus: auch ein zu spätes 12-Kanal-EKG als entscheidend zeigen. Ein vergessenes EKG ist beim Herzinfarkt,
+// bei der Myokarditis und beim Vorhofflimmern schon in den Falldaten entscheidend (critical). An den Punkten ändert der Schalter nichts.
+const AUSW_EKG_BEI_BRUSTSCHMERZ = false;
+
+// --- Reihenfolge: 3 = lebenswichtig, 2 = für diesen Fall entscheidend, 1 = Standard ---
+// Sicherheit und Notarzt gelten immer als entscheidend, auch „Notarzt zu spät“ (Entscheidung 23.12.2026, wie im NotSan-Simulator).
+function auswStufe(e, gruppe) {
+    if (/^Reanimation, /.test(e.text)) return e.weight >= 20 ? 3 : 1;
+    if (/^Reanimation vorzeitig beendet/.test(e.text)) return 3; // wie im NotSan-Simulator
+    if (e.critical && e.weight >= 60) return 3;
+    if (AUSW_EKG_BEI_BRUSTSCHMERZ && /^12-Kanal-EKG/.test(e.text)) return 2;
+    return e.critical || /^\d+ kritische/.test(e.text) || ['diagnose', 'klinik', 'sicherheit'].includes(gruppe) || /^Notarzt/.test(e.text) || auswMesswertEntscheidend(auswMesswert(e)) ? 2 : 1;
+}
+function auswPunkte() {
+    const kosten = auswKosten(), punkte = [];
+    (p.evaluation.scoreEvents || []).forEach((e, nr) => {
+        const einzelne = AUSW_SAMMEL.test(e.text) ? auswEinzelfehler(e) : [];
+        (einzelne.length ? einzelne : [auswText(e)]).forEach(t => {
+            const gruppe = auswGruppe(e), k = (kosten.get(e) || 0) * (t.anteil ?? 1), gleich = punkte.find(x => x.titel === t.titel && x.text === t.text && x.gruppe === gruppe);
+            if (gleich) { gleich.kosten += k; return; }
+            punkte.push(Object.assign({}, t, { e, nr, gruppe, kosten: k, stufe: t.kunst ? 2 : auswStufe(e, gruppe), messwert: auswMesswert(e) ? 1 : 0 }));
+        });
+    });
+    // Innerhalb der entscheidenden Punkte: erst Behandlung, Diagnose, Klinik und Notarzt, dann die Sicherheit, dann die Messwerte.
+    // So verdrängt die Sicherheit keine Maßnahme am Patienten aus der obersten Karte (drei Plätze), wie auf dem freigegebenen Bild.
+    const rang = x => x.messwert ? 2 : x.gruppe === 'sicherheit' && !x.e.critical ? 1 : 0;
+    return auswDoppelteVereinen(punkte).sort((x, y) => (y.stufe - x.stufe) || (x.stufe === 2 ? rang(x) - rang(y) : 0) || (Math.round(y.kosten) - Math.round(x.kosten)) || (y.kunst - x.kunst)
+        || (AUSW_FOLGE.indexOf(x.gruppe) - AUSW_FOLGE.indexOf(y.gruppe)) || (x.nr - y.nr));
+}
+// Gruppe, die am meisten gekostet hat (Schlüssel aus AUSW_GRUPPEN) – null, wenn nichts abgezogen wurde
+function auswLuecke(punkte = auswPunkte()) {
+    const summe = {};
+    punkte.forEach(x => { summe[x.gruppe] = (summe[x.gruppe] || 0) + x.kosten; });
+    return Object.keys(AUSW_GRUPPEN).reduce((beste, g) => ((summe[g] || 0) > (beste ? summe[beste] : 0) + 0.05 ? g : beste), null);
+}
+
+// --- Serie: „Jeder Fehler beendet die Serie fehlerfreier Einsätze, kleine Lücken nicht.“ (r4-bewertung, Kleinigkeiten) ---
+// Fehler = falsch gemacht. Was in medErrors, errorDetails und contraDone steht, zählt immer. Diese Abzüge sind auch Fehler, stehen dort aber nicht:
+const AUSW_FALSCH_GEMACHT = [
+    /^(Verdachtsdiagnose|Zielklinik) „/,
+    /^COPD: Sauerstoff nicht titriert/,
+    /^In den RTW verlegt, obwohl/,
+    // Geburt: einzelne Knöpfe und Geburtsfenster (dort mit „C-Fehler: “ davor)
+    /Mit sichtbarem Kopf (in den RTW verlegt|zum Transport aufgebrochen)/, /Zu früh abgenabelt/, /^Nabelklemmen falsch gesetzt/,
+    /Neugeborenes routinemäßig abgesaugt/, /An der Nabelschnur gezogen/, /Gebärende flach auf den Rücken gelegt/, /Kopf angehoben, bevor/
+];
+// Lücke = vergessen oder zu spät. Klein ist sie nur, wenn oben „Das geht noch besser“ steht. „Das war entscheidend“ (Stufe 2 und 3) beendet die Serie.
+function auswSerie(vorher) {
+    const ev = p.evaluation, events = ev.scoreEvents || [];
+    if (!events.length) return vorher + 1;
+    const falsch = ev.medErrors > 0 || (ev.errorDetails || []).length > 0 || ev.contraDone.length > 0 || events.some(e => AUSW_FALSCH_GEMACHT.some(m => m.test(e.text)));
+    return ev.overallScore >= 90 && !falsch && !auswPunkte().some(x => x.stufe >= 2) ? vorher : 0;
+}
+
+// --- Fenster ---
+const AUSW_OBEN = 3; // so viele Punkte stehen höchstens in der obersten Karte
+function auswWichtigste(punkte) {
+    const oben = punkte.filter(x => x.stufe >= 2).slice(0, AUSW_OBEN), summe = liste => liste.reduce((s, x) => s + x.kosten, 0);
+    const rest = punkte.filter(x => !oben.includes(x)).sort((a, b) => b.kosten - a.kosten || a.nr - b.nr);
+    while (rest.length && oben.length < AUSW_OBEN && summe(oben) < summe(punkte) / 2) oben.push(rest.shift());
+    return oben;
+}
+const RS_LEKTION_URL = 'https://www.mediciq.de/rettsan-lektionen/', RS_KURS_URL = 'https://www.mediciq.de/rs-xabcde-kurs';
+// Hat der schwerste Punkt ein eigenes Thema, steht dessen Lektion vorn. Danach kommt die Lektion zum Einsatz, dann alles Übrige.
+function auswLektionen(oben) {
+    const thema = x => {
+        if (x.gruppe === 'sicherheit') return auswSicherheit(x.e).stelle;
+        const t = AUSW_THEMEN.find(([muster]) => muster.test(`${x.titel} | ${x.text}`))?.[1];
+        return t && isPaed() ? ['15', 17, 'Reanimation im Kindesalter'] : t;
+    };
+    const [erstes, ...weitere] = oben.map(thema), [zumFall, ...mehr] = AUSW_NACHLESEN[p.activeCase?.id] || [];
+    const alle = [erstes, zumFall, ...weitere, ...mehr].filter(Boolean);
+    return alle.filter((s, i) => alle.findIndex(x => x[0] === s[0]) === i).slice(0, 2); // jede Lektion nur einmal
+}
+// Die Links öffnen ein neues Fenster, damit die Auswertung stehen bleibt (r4-lektionen)
+function auswNachlesenHtml(oben) {
+    const lektionen = auswLektionen(oben).map(([nr, abschnitt, thema]) => `<a class="ausw-lektion" href="${RS_LEKTION_URL}${AUSW_LEKTIONEN[nr][0]}#kapitel-${abschnitt}" target="_blank" rel="noopener"><strong>${nr} ${escHtml(AUSW_LEKTIONEN[nr][1])}</strong><span>${escHtml(thema)}</span></a>`);
+    const g = auswLuecke(), kurs = g && g.length === 1 ? `<div class="ausw-links"><a class="ausw-link" href="${RS_KURS_URL}#${g}" target="_blank" rel="noopener">Stufe ${g.toUpperCase()} im xABCDE-Grundkurs</a></div>` : '';
+    return lektionen.length || kurs ? `<div class="ausw-nachlesen"><h4>Nachlesen</h4>${lektionen.join('')}${kurs}</div>` : '';
+}
+// Zahl und Einheit bleiben in einer Zeile, „< 13“ auch
+function auswHtml(text) { return escHtml(text).replace(/&lt; (?=\d)/g, '&lt;&nbsp;').replace(/(\d) (?=(?:mg|g|kg|ml|l|mmHg|min|cm)\b|%)/g, '$1&nbsp;'); }
+function auswPunktHtml(x, oben, schild = '') {
+    const zusatz = [schild, x.kunst ? '<b>Kritischer Fehler</b>' : ''].filter(Boolean).join(' · '), kurz = x.rea && !oben; // Einzelheiten stehen im Block „Reanimation“
+    return `<li class="ausw-punkt" data-punkt>
+        ${zusatz ? `<span class="ausw-zusatz">${zusatz}</span>` : ''}
+        <span class="ausw-titel">${auswHtml(x.titel)}</span><span class="ausw-kosten">${auswProzent(x.kosten)}</span>
+        ${x.text && !kurz ? `<p>${auswHtml(x.text)}</p>` : ''}
+    </li>`;
+}
+function auswObenHtml(punkte, oben, klein) {
+    if (!oben.length) return `<section class="eval-block ausw-karte ausw-gut">
+            <h3>🌟 Perfekte Arbeit!</h3>
+            <p>Du hast den Einsatz ohne Fehler gemeistert, und es ist nichts offen geblieben.</p>
+            ${p.evaluation.streak > 1 ? `<p><strong>🔥 ${p.evaluation.streak}. fehlerfreier Einsatz in Folge!</strong></p>` : ''}
+            ${auswNachlesenHtml(oben)}
+        </section>`;
+    return `<section class="eval-block ausw-karte ${klein ? 'ausw-klein' : 'ausw-schwer'}">
+        <h3>${klein ? 'Das geht noch besser' : 'Das war entscheidend'}<small>Abzug</small></h3>
+        <ul class="ausw-liste">${oben.map((x, i) => auswPunktHtml(x, true, i && oben[i - 1].gruppe === x.gruppe ? '' : AUSW_GRUPPEN[x.gruppe].schild)).join('')}</ul>
+        ${auswNachlesenHtml(oben)}
+    </section>`;
+}
+function auswWeitereHtml(punkte, oben) {
+    const weitere = punkte.filter(x => !oben.includes(x));
+    return weitere.length ? `<section class="eval-block ausw-karte">
+        <h3>Weitere Fehler und vergessene Maßnahmen<small>Abzug</small></h3>
+        ${AUSW_FOLGE.filter(g => weitere.some(x => x.gruppe === g)).map(g => `<h4>${AUSW_GRUPPEN[g].schild}</h4>
+            <ul class="ausw-liste">${weitere.filter(x => x.gruppe === g).map(x => auswPunktHtml(x, false)).join('')}</ul>`).join('')}
+    </section>` : '';
+}
+function auswBlockHtml(titel, zeilen) {
+    return zeilen.length ? `<section class="eval-block ausw-karte ausw-zeilen"><h3>${titel}</h3>${zeilen.map(z => `<p>${z}</p>`).join('')}</section>` : '';
+}
+
+// Steht neben der Note, wenn alles außer der eigenen Sicherheit gestimmt hat. Den zweiten Satz („Zu lange am Einsatzort!“) gibt es nur im
+// NotSan-Simulator, hier kostet die Zeit keine Punkte.
+function auswSchlusssatz(punkte) {
+    if (!punkte.length || !punkte.every(x => x.gruppe === 'sicherheit' && auswSicherheit(x.e).eigen !== false)) return '';
+    // Kohlenmonoxid: Ist die Patientin in der Wohnung geblieben, atmet sie dort weiter Gas. „ohne medizinische Fehler versorgt“ stimmt dann nicht (Daniel, Runde 6, 24.12.2026)
+    if (punkte.some(x => /^Gefahrenbereich verlassen/.test(x.e.text))) return '';
+    const nurErkundung = punkte.every(x => auswSicherheit(x.e).token === '4s_check'); // Das ist eine Lücke, aber noch keine Gefahr
+    return `<strong>Eigenschutz geht vor!</strong> Den Patienten hast du ohne medizinische Fehler versorgt. Aber du hast ${nurErkundung ? 'die Erkundung der Einsatzstelle vergessen' : 'dich selbst in Gefahr gebracht'} (siehe unten).`;
+}
+// Vergessenes, das nichts extra kostet (gefahrBegrenzen). Steht nur bei den Hinweisen, im Fenster und im PDF, nie in der Fehlerliste.
+function auswOhneAbzug() {
+    return (p.evaluation.ohneAbzug || []).map(e => `${auswHtml(auswText(e).titel.replace(/^Vergessen: /, 'Auch vergessen: '))}. Das ist dieselbe Gefahr, deshalb kostet es nichts extra.`);
+}
+// Volle Minuten, abgerundet. Die Zeit steht seit dem Ende des Einsatzes fest (finishMission).
+function auswZeit() {
+    const minuten = Math.floor((p.evaluation.einsatzSekunden || 0) / 60);
+    return `Zeit am Einsatzort: ${minuten < 1 ? 'unter 1 Minute' : minuten === 1 ? '1 Minute' : minuten + ' Minuten'}`;
+}
+
 function showEvaluation() {
-    const c = p.activeCase, ev = p.evaluation;
+    const c = p.activeCase, ev = p.evaluation, liste = document.getElementById('eval-list'), naWeg = naAlternative(c);
     const positives = [];
-    const naWeg = naAlternative(c);
     if (isDiagnosisCorrect()) positives.push(`✅ <strong class="ok">Verdachtsdiagnose korrekt:</strong> ${escHtml(ev.selectedDiagnosis)}`);
     if (isDepartmentCorrect()) positives.push(`✅ <strong class="ok">Zielklinik passend:</strong> ${escHtml(ev.selectedDepartment)}`);
     if (c.naRequired && p.naCalled) positives.push('✅ Notarzt-Indikation erkannt und nachgefordert.');
@@ -1659,66 +2134,68 @@ function showEvaluation() {
     if (!c.naRequired && p.naCalled && !naWeg) positives.push('ℹ️ Notarzt nachgefordert, obwohl hier keine zwingende Indikation bestand (vertretbar, bindet aber Ressourcen).');
     (c.requiredActions || []).forEach(r => { if (reqFulfilled(r)) positives.push(`✅ ${escHtml(r.text)}`); });
 
-    const grouped = [];
-    const all = ev.scoreEvents || [];
-    SCORE_EVENT_LETTER_ORDER.forEach(l => { const g = all.filter(e => e.letter === l); grouped.push(...g.filter(e => e.critical), ...g.filter(e => !e.critical)); });
+    // Tipps ohne Abzug stehen nur hier, nie in der Fehlerliste. ohneAbzug kommt aus gefahrBegrenzen().
+    const hinweise = positives.filter(z => /^ℹ️/.test(z)).map(z => z.replace(/^ℹ️ /, ''))
+        .concat(auswOhneAbzug());
 
-    const errs = [...new Set(ev.errorDetails || [])];
-    let errorHtml;
-    if (errs.length) errorHtml = `<div class="eval-block" style="padding:14px; background:rgba(231,76,60,0.15); border-left:4px solid #e74c3c; border-radius:5px;">
-        <h4 style="color:#e74c3c; margin:0 0 8px;">⚠️ Deine kritischen Fehler:</h4><ul style="margin:0; padding-left:20px; line-height:1.4;">${errs.map(e => `<li style="margin-bottom:6px;">${escHtml(e)}</li>`).join('')}</ul></div>`;
-    else if (ev.overallScore >= 90) errorHtml = `<div class="eval-block" style="padding:14px; background:rgba(46,204,113,0.15); border-left:4px solid #2ecc71; border-radius:5px;">
-        <h4 style="color:#2ecc71; margin:0 0 5px;">🌟 Starke Arbeit!</h4><p style="margin:0;">Du hast den Einsatz ohne Behandlungsfehler gemeistert.</p>${ev.streak > 1 ? `<p class="ok" style="margin:8px 0 0;">🔥 ${ev.streak}. sehr guter Einsatz in Folge!</p>` : ''}</div>`;
-    else errorHtml = `<div class="eval-block" style="padding:14px; background:rgba(243,156,18,0.15); border-left:4px solid #f39c12; border-radius:5px;">
-        <h4 style="color:#f39c12; margin:0 0 5px;">⚠️ Lücken in der Versorgung</h4><p style="margin:0;">Keine aktive Gefährdung, aber wichtige Schritte fehlen (siehe Liste).</p></div>`;
+    const score = ev.overallScore, note = score >= 90 ? 'Sehr gut' : score >= 75 ? 'Gut' : score >= 50 ? 'Ausreichend' : 'Nicht bestanden';
+    const punkte = auswPunkte(), oben = auswWichtigste(punkte), g = auswLuecke(punkte);
+    const klein = score >= 75 && !oben.some(x => x.stufe >= 2); // nur Standardpunkte offen, nichts Entscheidendes
+    const satz = [klein && oben.length && score >= 90 ? 'Starke Arbeit, mit kleinen Lücken.' : '', g ? `Am meisten Punkte ${AUSW_GRUPPEN[g].satz} gekostet.` : 'Volle Punktzahl in allen xABCDE-Stufen.'].filter(Boolean).join(' ');
 
-    const score = ev.overallScore;
-    const note = score >= 90 ? 'Sehr gut' : score >= 75 ? 'Gut' : score >= 50 ? 'Ausreichend' : 'Nicht bestanden';
-    const weakest = getWeakestCategory();
-    const schwaechster = weakest && weakest.value <= Math.min(ev.scoreX, ev.scoreA, ev.scoreB, ev.scoreC, ev.scoreD, ev.scoreE);
-    const worst = grouped.slice().sort((a, b) => (b.critical - a.critical) || (b.weight - a.weight))[0];
-
-    document.getElementById('eval-list').innerHTML = `
-        <div class="score-circle">${score}%</div>
-        <p style="font-size:1.25rem; color:var(--accent); font-weight:bold; margin:0 0 12px; text-align:center;">Note: ${note}</p>
+    // Kopf (h2, statisch in index.html) und Fuß (#eval-footer) bleiben fest sichtbar, nur #eval-list scrollt.
+    liste.innerHTML = `
+        <div class="ausw-kopf">
+            <div class="score-circle">${score}%</div>
+            <div><p class="ausw-note">Note: ${note}</p><p class="ausw-satz">${auswSchlusssatz(punkte) || escHtml(satz)}</p><p class="ausw-zeit">${auswZeit()}</p></div>
+        </div>
+        ${auswObenHtml(punkte, oben, klein)}
+        ${auswWeitereHtml(punkte, oben)}
+        ${p.rea ? ReaAnschluss.auswertungHtml() : ''}
+        ${c.lernziel ? `<section class="eval-block ausw-karte"><h3>Musterlösung</h3>
+            <p><strong>${escHtml(c.diagnosis)}:</strong> ${auswHtml(c.lernziel)}</p>
+            <p class="ausw-neben">Notarzt-Indikation: ${naIndicationText(c)} · Zielklinik: ${escHtml(c.department)}</p></section>` : ''}
         ${istBonusFall(c) ? `<div class="eval-block bonus-hinweis"><span class="bonus-schild">${BONUS_SCHILD_INHALT}</span>
             <p>Dieses Krankheitsbild kommt in der Prüfung selten vor. Gut, wenn du es erkennst – dein Ergebnis zählt wie bei jedem anderen Fall.</p></div>` : ''}
-        <div class="abcde-bars">${['X', 'A', 'B', 'C', 'D', 'E'].map(l => `<div class="abcde-bar">${l}<strong style="color:${ev['score' + l] >= 75 ? '#2ecc71' : ev['score' + l] >= 50 ? '#f39c12' : '#e74c3c'};">${ev['score' + l]}%</strong></div>`).join('')}</div>
-        <div class="eval-block" style="padding:14px; background:rgba(0,180,216,0.08); border-left:4px solid var(--accent); border-radius:8px;">
-            <h4 style="margin:0 0 8px; color:var(--accent);">🤝 SINNHAFT-Übergabe</h4>${buildSinnhaftSummaryHtml()}
-        </div>
-        <div class="eval-block" style="background:#111; padding:14px; border-radius:10px; border:1px solid #333;">
-            <h4 style="margin:0 0 8px; color:#2ecc71;">Das hast du gut gemacht</h4>
-            ${positives.map(f => `<p class="eval-row">${f}</p>`).join('') || '<p class="eval-row">–</p>'}
-        </div>
-        <div class="eval-block" style="background:#1a0f0f; padding:14px; border-radius:10px; border:1px solid #3a2020;">
-            <h4 style="margin:0 0 10px; color:#e74c3c;">❌ Vergessen / falsch (nach xABCDE)</h4>
-            ${grouped.map(e => `<p class="eval-row" style="display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap;">
-                <span class="letter-badge">${SCORE_EVENT_LETTER_LABELS[e.letter] || e.letter}</span>
-                ${e.critical ? '<span class="crit-badge">⚠️ Für diesen Fall entscheidend</span>' : ''}
-                <span style="${e.critical ? 'font-weight:bold;' : ''}">${escHtml(e.text)} <span style="color:#888; font-size:0.8rem; font-weight:normal;">(-${e.weight})</span></span></p>`).join('') || '<p class="ok">Keine offenen Punkte 🎉</p>'}
-        </div>
-        ${p.rea ? ReaAnschluss.auswertungHtml() : ''}
-        ${errorHtml}
-        <div class="eval-block" style="padding:14px; background:rgba(52,152,219,0.1); border-left:4px solid #3498db; border-radius:5px;">
-            ${schwaechster ? `<p style="margin:0;">📌 Die meisten Punkte hast du bei <strong>${weakest.letter} (${weakest.name})</strong> verloren (${weakest.value}%).</p>` : weakest ? '<p style="margin:0;">📌 Die meisten Punkte kostet ein Fehler, der in allen Bereichen A bis E zählt.</p>' : all.length ? '<p style="margin:0;">📌 Der Abzug gilt für alle Bereiche A bis E.</p>' : '<p style="margin:0;">📌 Alle xABCDE-Bereiche vollständig!</p>'}
-            ${worst ? `<p style="margin:8px 0 0;">🎯 Wichtigster Punkt: ${escHtml(worst.text)}</p>` : ''}
-        </div>
-        ${c.lernziel ? `<div class="eval-block" style="padding:14px; background:rgba(46,204,113,0.08); border-left:4px solid #2ecc71; border-radius:5px;">
-            <h4 style="margin:0 0 6px; color:#2ecc71;">📖 Musterlösung / Lernziel</h4><p style="margin:0; line-height:1.5;"><strong>${escHtml(c.diagnosis)}:</strong> ${escHtml(c.lernziel)}</p>
-            <p style="margin:8px 0 0; color:#aaa; font-size:0.85rem;">Notarzt-Indikation: ${naIndicationText(c)} · Zielklinik: ${escHtml(c.department)}</p></div>` : ''}
-        <p style="color:#777; font-size:0.78rem; margin:0 0 10px;">Hinweis: Lehraussagen deiner Rettungsdienstschule und regionale Vorgaben haben Vorrang.</p>`;
-
+        ${auswBlockHtml('Das hast du richtig gemacht', positives.filter(z => !/^ℹ️/.test(z)))}
+        ${auswBlockHtml('Hinweise (ohne Einfluss auf die Note)', hinweise)}
+        <section class="eval-block ausw-karte"><h3>Teilnoten</h3>
+            <div class="abcde-bars">${['X', 'A', 'B', 'C', 'D', 'E'].map(l => `<div class="abcde-bar">${l}<strong style="color:${ev['score' + l] >= 75 ? '#2ecc71' : ev['score' + l] >= 50 ? '#f39c12' : 'var(--ausw-rot)'};">${ev['score' + l]}%</strong></div>`).join('')}</div></section>
+        <section class="eval-block ausw-karte ausw-zeilen"><h3>SINNHAFT-Übergabe</h3>${buildSinnhaftSummaryHtml()}</section>
+        <p class="ausw-neben">Hinweis: Lehraussagen deiner Rettungsdienstschule und regionale Vorgaben haben Vorrang.</p>`;
     document.getElementById('eval-footer').innerHTML = `
-        <div class="eval-buttons">
-            <div style="display:flex; gap:12px; flex:1 1 auto;">
-                <button class="pdf-btn" style="width:auto; flex:1 1 auto; padding:14px 8px; font-size:1rem;" onclick="exportPDF()">📄 Als PDF exportieren</button>
-                <button class="pdf-btn" style="width:auto; flex:1 1 auto; padding:14px 8px; font-size:1rem; background:#34495e; white-space:nowrap;" onclick="repeatCase()">Noch einmal</button>
-            </div>
-            <button class="restart-btn" style="width:auto; flex:1 1 auto; padding:14px 16px;" onclick="restartSimulator()">Neuen Einsatz starten</button>
-        </div>
-        ${weakest ? `<button class="focus-btn" onclick="startNextFocusCase('${weakest.letter}', '${escJs(weakest.name)}')">🎯 Nächster Fall zu deiner Schwachstelle: ${weakest.letter} – ${weakest.name}</button>` : ''}`;
+        <button type="button" id="ausw-mehr" class="hidden" onclick="auswWeiterscrollen()"></button>
+        <div class="ausw-knoepfe">
+            <button type="button" class="ausw-knopf ausw-haupt" onclick="startNextFocusCase()">Noch ein Einsatz aus diesem Thema</button>
+            <button type="button" class="ausw-knopf" onclick="restartSimulator()">Neuen Einsatz starten</button>
+            <button type="button" class="ausw-knopf" onclick="repeatCase()">Diesen Einsatz noch einmal</button>
+            <button type="button" class="ausw-knopf" onclick="exportPDF()">Als PDF speichern</button>
+        </div>`;
     document.getElementById('eval-modal')?.classList.remove('hidden');
+    liste.scrollTop = 0;
+    liste.onscroll = auswRandhinweis;
+    liste.addEventListener('toggle', auswRandhinweis, true); // „Protokoll der Reanimation“ auf- und zugeklappt
+    if (typeof ResizeObserver === 'function') new ResizeObserver(auswRandhinweis).observe(liste);
+    auswRandhinweis();
+}
+
+// Hinweis am unteren Rand, solange darunter noch etwas liegt. Zählt die Fehlerpunkte, die noch nicht zu sehen sind.
+function auswNochUnten() {
+    const liste = document.getElementById('eval-list'), rand = liste.getBoundingClientRect().bottom - 30;
+    return [...liste.querySelectorAll('[data-punkt]')].filter(e => e.getBoundingClientRect().top > rand);
+}
+function auswRandhinweis() {
+    const liste = document.getElementById('eval-list'), knopf = document.getElementById('ausw-mehr');
+    if (!knopf) return;
+    const zahl = auswNochUnten().length, mehr = liste.scrollHeight - liste.clientHeight - liste.scrollTop > 40;
+    knopf.classList.toggle('hidden', !mehr);
+    liste.classList.toggle('ausw-mehr-unten', mehr);
+    knopf.textContent = zahl ? `${zahl} ${zahl === 1 ? 'weiterer' : 'weitere'} Fehler` : 'Unten geht es weiter';
+}
+function auswWeiterscrollen() {
+    const liste = document.getElementById('eval-list'), r = liste.getBoundingClientRect(), ziel = auswNochUnten()[0];
+    const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    liste.scrollBy({ top: ziel ? ziel.getBoundingClientRect().top - r.top - 70 : liste.clientHeight * 0.8, behavior: ruhig ? 'auto' : 'smooth' });
 }
 
 function restartSimulator() {
@@ -1732,7 +2209,7 @@ function repeatCase() {
     params.set('fall', p.activeCase.id);
     location.replace(location.pathname + '?' + params.toString() + location.hash);
 }
-function startNextFocusCase(letter, name) {
-    storageSet('mediciq_rs_next_focus', JSON.stringify({ category: p.activeCategory || 'intern', letter, name }));
+function startNextFocusCase() {
+    storageSet('mediciq_rs_next_focus', JSON.stringify({ category: p.activeCategory || 'intern', punkt: auswPunkte()[0]?.titel || '' }));
     location.reload();
 }

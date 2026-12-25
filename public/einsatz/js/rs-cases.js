@@ -34,6 +34,19 @@ const RS_DIAGNOSES = {
 
 const RS_DEPARTMENTS = ["Kardiologie (mit HKL)", "Neurologie (Stroke Unit)", "Neurochirurgie", "Unfallchirurgie (Schockraum)", "Unfallchirurgie / Notaufnahme", "Allgemeinchirurgie", "Herz-/Gefäßchirurgie", "Innere Medizin / Notaufnahme", "Intensivmedizin", "Pädiatrie (Kinderklinik)", "Psychiatrie", "Verbrennungszentrum", "Urologie", "Augenklinik", "Gynäkologie / Geburtshilfe"];
 
+// 5-B-Regel (RS-Lektionen 16.3 und 18.2.2): bei diesen Verletzungen keine Schocklage. „verletzt“ = Verletzung außerhalb der 5 B (ERC-Leitlinien 2025).
+const KEINE_SCHOCKLAGE = {
+    brust: { token: "schocklage", text: "Schocklage bei einer Brustverletzung (5-B-Regel). Richtig: Oberkörper erhöht, bei niedrigem Blutdruck flach.", weight: 20 },
+    kopf: { token: "schocklage", text: "Schocklage bei einer Verletzung an Kopf oder Hals (5-B-Regel). Richtig: Oberkörper etwa 30 Grad erhöht, bei niedrigem Blutdruck flach.", weight: 20 },
+    bauch: { token: "schocklage", text: "Schocklage bei einer Bauchverletzung (5-B-Regel). Richtig: flach lagern, Knierolle unter die Knie.", weight: 20 },
+    bein: { token: "schocklage", text: "Schocklage bei einer Beinverletzung (5-B-Regel). Richtig: flach lagern.", weight: 20 },
+    pfahl: { token: "schocklage", text: "Schocklage bei einer Beinverletzung (5-B-Regel). Richtig: in der Lage stützen, der Metallstab darf sich nicht bewegen.", weight: 20 },
+    buckel: { token: "schocklage", text: "Schocklage bei Verdacht auf eine Verletzung an Becken oder Wirbelsäule (5-B-Regel). Richtig: flach lagern.", weight: 20 },
+    verletzt: { token: "schocklage", text: "Schocklage bei einer Verletzung. Richtig: Verletzte bleiben flach liegen.", weight: 20 }
+};
+// Lektion 33.3.3: Der Rettungsdienst kühlt Verbrennungen nicht aktiv
+const NICHT_KUEHLEN = { token: "kuehlung", text: "Große Verbrennung aktiv gekühlt, der Patient kühlt dabei schnell aus. Richtig: steril und trocken abdecken, warm halten.", weight: 20 };
+
 const RS_SCENARIOS = {
     intern: [
         {
@@ -82,7 +95,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Seit 20 min<br><strong>P</strong> – Provokation/Linderung: Keine Linderung<br><strong>Q</strong> – Qualität: Brennend/Drückend<br><strong>R</strong> – Region/Ausstrahlung: Ausstrahlung rechter Arm/Oberbauch<br><strong>S</strong> – Stärke: 8/10<br><strong>T</strong> – Zeitverlauf: Akut",
                 ekg: "Sinusbradykardie. ST-Hebungen in II, III, aVF (Verdacht auf HWI)."
             },
-            lernziel: "Oberkörper hoch, O2-Gabe, 12-Kanal EKG, NA-Nachforderung, Vorbereitung Zugang."
+            lernziel: "Oberkörper hoch, Sauerstoff nur unter 90 % oder bei Atemnot, 12-Kanal EKG, NA-Nachforderung, Vorbereitung Zugang."
         },
         {
             id: "rs_copd_01",
@@ -321,7 +334,7 @@ const RS_SCENARIOS = {
             dispatch: "Einsatzstichwort: Erbrechen. Männlich, 55J, ca. 80 kg. Einsatzort: Badezimmer.",
             story: "Herr Schmidt (55) kniet vor der Toilette. In der Schüssel ist kaffeesatzartiges Erbrechen.",
             intro: "Mir ist so schlecht... *würg*... und mir wird schwarz vor Augen, wenn ich aufstehe.",
-            fourS: { scene: "Blutiges/Schwarzes Erbrechen in Toilette. Streng fauliger Geruch.", safety: "Infektionsgefahr (Blut/Erbrochenes) -> Handschuhe!", situation: "1 Patient.", support: "NA erforderlich (Kreislaufinstabilität, GI-Blutung)." },
+            fourS: { scene: "Blutiges/Schwarzes Erbrechen in Toilette. Streng fauliger Geruch.", safety: "Infektionsgefahr (Blut/Erbrochenes) -> Handschuhe, Maske und Schutzbrille!", situation: "1 Patient.", support: "NA erforderlich (Kreislaufinstabilität, GI-Blutung)." },
             sampler: { S: "Hämatemesis (Kaffeesatz), Schwindel, Schwäche", A: "-", M: "Ibuprofen 600 (wegen Rückenschmerzen, nimmt er oft)", P: "Gastritis bekannt", L: "Gestern Abend", E: "Übelkeit seit Stunden", R: "NSAR-Abusus, Alkohol" },
             vitals: { hr: 118, spo2: 96, af: 20, rr: "90/50", bz: 105, temp: 36.4, gcs: 14, rhythm: "SR", stemi: false },
             diagnosis: "Gastrointestinale Blutung (GI-Blutung)",
@@ -333,7 +346,8 @@ const RS_SCENARIOS = {
             baseDecline: { rr: -0.08, hr: 0.08 },
             requiredActions: [
                 { tokens: ["flach", "schocklage"], text: "Flachlagerung / Schocklage bei Kreislaufinstabilität", letter: "C", weight: 20, critical: false },
-                { tokens: ["iv_vorbereiten"], text: "Zugang und Infusion für den Notarzt vorbereitet", letter: "C", weight: 10, critical: false }
+                { tokens: ["iv_vorbereiten"], text: "Zugang und Infusion für den Notarzt vorbereitet", letter: "C", weight: 10, critical: false },
+                { tokens: ["psa"], text: "Schutzkleidung angelegt: Handschuhe, Maske und Schutzbrille", letter: "SZENE", weight: 15, critical: false }
             ],
             revCause: "hypovolaemie",
             mouthState: "clear",
@@ -842,7 +856,7 @@ const RS_SCENARIOS = {
             story: "Junge Frau (25) wurde von Freundin gefunden. Auf dem Tisch liegen leere Blister 'Bisoprolol' und 'Ramipril'.",
             intro: "*Keine Reaktion auf Ansprache*... *atmet ruhig*",
             fourS: { scene: "Leere Schachteln: 50 Tabletten Bisoprolol fehlen.", safety: "Eigenschutz (Tablettenreste). Polizei dazu (Suizidversuch).", situation: "1 Patientin.", support: "NA sofort (Intoxikation mit kardiogenem Schock)." },
-            sampler: { S: "Somnolenz, Bradykardie, Hypotonie", A: "-", M: "Antidepressiva (bekannt)", P: "Depression", L: "Unbekannt", E: "Suizidversuch", R: "-" },
+            sampler: { S: "Sopor (reagiert nur auf Schmerzreiz), Bradykardie, Hypotonie", A: "-", M: "Antidepressiva (bekannt)", P: "Depression", L: "Unbekannt", E: "Suizidversuch", R: "-" },
             vitals: { hr: 35, spo2: 95, af: 12, rr: "70/40", bz: 80, temp: 35.8, gcs: 9, rhythm: "SR", stemi: false },
             diagnosis: "Intoxikation (Medikamente / Suizidversuch)",
             department: "Intensivmedizin",
@@ -854,7 +868,7 @@ const RS_SCENARIOS = {
             requiredActions: [
                 { tokens: ["asservate"], text: "Tablettenblister/Abschiedsbrief als Asservate gesichert", letter: "E", weight: 20, critical: false },
                 { tokens: ["call_pol"], text: "Polizei informiert (Suizidversuch)", letter: "SZENE", weight: 10, critical: false },
-                { tokens: ["schocklage", "flach"], text: "Flach-/Schocklage bei Hypotonie", letter: "C", weight: 15, critical: false }
+                { tokens: ["ssl"], text: "Stabile Seitenlage (Aspirationsschutz)", letter: "A", weight: 15, critical: false }
             ],
             revCause: "intoxikation",
             ekgImage: "ekg-brady.jpg",
@@ -868,13 +882,13 @@ const RS_SCENARIOS = {
                 hautstatus: "Blass, kalt, schweißig (kardiogener Schock).",
                 abdomen: "Weich.",
                 Neuro: "Isokor, prompt.",
-                BEFAST: "Somnolent.",
+                BEFAST: "Sopor (reagiert nur auf Schmerzreiz).",
                 bodycheck: "Keine weiteren Verletzungen sichtbar.",
                 NRS: "Schmerzskala: 0/10 – keine Schmerzen angegeben.",
                 OPQRST: "Keine verwertbaren Angaben (kein Schmerzgeschehen).",
                 ekg: "Sinusbradykardie oder AV-Block III. Grades (Dissoziation). Frequenz 35/min."
             },
-            lernziel: "Sicherung Asservate (Blister), Vitalwerte (Bradykardie/Hypotonie?), Atropin/Adrenalin vorbereiten (NA), Transport unter Reanimationsbereitschaft."
+            lernziel: "Stabile Seitenlage (reagiert nicht auf Ansprache, atmet ruhig), Sicherung Asservate (Blister), Vitalwerte (Bradykardie/Hypotonie?), Atropin/Adrenalin vorbereiten (NA), Transport unter Reanimationsbereitschaft."
         },
         {
             id: "rs_myokard_01",
@@ -1066,9 +1080,9 @@ const RS_SCENARIOS = {
             ageUnit: "J",
             weight: 80,
             dispatch: "Einsatzstichwort: Wesensveränderung/Aggressiv. Männlich, 35J, ca. 80 kg. Einsatzort: Küche.",
-            story: "Die Polizei ist schon da. Herr S. (35) randaliert leicht, wirkt völlig verwirrt und schwankt.",
+            story: "Herr S. (35) randaliert leicht, wirkt völlig verwirrt und schwankt.",
             intro: "Weg da! Ich will... wo ist mein... *lallt*... lasst mich!",
-            fourS: { scene: "Patient schwitzt stark (nass).", safety: "Patient aggressiv/unkooperativ -> Polizei sichert.", situation: "1 Patient.", support: "Notarzt sofort nachfordern: GCS 12, Traubenzucker in den Mund ist zu riskant." },
+            fourS: { scene: "Patient schwitzt stark (nass).", safety: "Patient aggressiv/unkooperativ -> Abstand halten, Polizei nachfordern!", situation: "1 Patient.", support: "Notarzt sofort nachfordern: GCS 12, Traubenzucker in den Mund ist zu riskant." },
             sampler: { S: "Verwirrtheit, Aggression, Schwitzen", A: "-", M: "Insulin", P: "Diabetes Typ 1", L: "Gestern", E: "Sport gemacht, Essen vergessen", R: "Insulin gespritzt" },
             vitals: { hr: 110, spo2: 97, af: 22, rr: "150/90", bz: 35, temp: 36.4, gcs: 12, rhythm: "SR", stemi: false },
             diagnosis: "Hypoglykämie (neurologisch)",
@@ -1079,7 +1093,8 @@ const RS_SCENARIOS = {
             naText: "Der Notarzt übernimmt: Glukose i.v., verdünnt auf höchstens 20 %.",
             baseDecline: {},
             requiredActions: [
-                { tokens: ["call_nef"], text: "Notarzt zur i.v.-Glukosegabe nachgefordert (orale Gabe bei GCS 12 zu riskant)", letter: "D", weight: 40, critical: true }
+                { tokens: ["call_nef"], text: "Notarzt zur i.v.-Glukosegabe nachgefordert (orale Gabe bei GCS 12 zu riskant)", letter: "D", weight: 40, critical: true },
+                { tokens: ["call_pol"], text: "Eigenschutz: Polizei bei aggressivem Patienten nachgefordert", letter: "SZENE", weight: 10, critical: false }
             ],
             mouthState: "clear",
             pupils: "weit",
@@ -1309,6 +1324,7 @@ const RS_SCENARIOS = {
                 { tokens: ["okh"], text: "Oberkörper 30° hochgelagert", letter: "B", weight: 15, critical: false },
                 { tokens: ["NEXUS", "hws"], text: "HWS beurteilt/immobilisiert (Sturz ohne Helm)", letter: "A", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.kopf],
             initialLayers: ["patient-wunde-kopf"],
             mouthState: "clear",
             pupils: "aniso_r",
@@ -1439,6 +1455,7 @@ const RS_SCENARIOS = {
             baseDecline: { spo2: -0.05, rr: -0.04, hr: 0.03 },
             requiredActions: [
                 { tokens: ["qsofa"], text: "qSOFA erhoben (Sepsis-Screening)", letter: "D", weight: 30, critical: true },
+                { tokens: ["flach"], text: "Flach gelagert bei niedrigem Blutdruck", letter: "C", weight: 15, critical: false },
                 { tokens: ["temperatur"], text: "Temperatur gemessen", letter: "E", weight: 15, critical: false }
             ],
             mouthState: "clear",
@@ -1457,7 +1474,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Schleichend<br><strong>S</strong> – Stärke: Kritisch",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "qSOFA erkennen (AF hoch? GCS tief? RR tief?), Sepsis-Verdacht, Schocklagerung nein (Volumen!), Voranmeldung."
+            lernziel: "qSOFA erkennen (AF hoch? GCS tief? RR tief?), Sepsis-Verdacht, flach lagern (der Bauch tut weh), Volumen durch den Notarzt, Voranmeldung."
         },
         {
             id: "rs_psych_01",
@@ -1843,6 +1860,7 @@ const RS_SCENARIOS = {
                 { tokens: ["dms"], text: "DMS vor/nach Schienung geprüft", letter: "D", weight: 20, critical: false },
                 { tokens: ["kuehlung"], text: "Gekühlt", letter: "E", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.verletzt],
             requiredTargets: { alu_schiene: "arm-rechts", schiene: "arm-rechts" },
             initialLayers: ["patient-fraktur-unterarm-rechts"],
             mouthState: "clear",
@@ -1889,9 +1907,10 @@ const RS_SCENARIOS = {
             baseDecline: { rr: -0.25, hr: 0.35, spo2: -0.05 },
             requiredActions: [
                 { tokens: ["amputat"], text: "Amputat gesichert (trocken, indirekt gekühlt)", letter: "E", weight: 20, critical: false },
-                { tokens: ["schocklage", "flach"], text: "Schocklage/Flachlagerung", letter: "C", weight: 15, critical: false },
+                { tokens: ["flach"], text: "Flach gelagert", letter: "C", weight: 15, critical: false },
                 { tokens: ["waerme"], text: "Wärmeerhalt", letter: "E", weight: 15, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.bein],
             requiredTargets: { tourniquet: "links-bein" },
             initialLayers: ["patient-ambutation-fuss-links", "patient-blut-bein-links"],
             revCause: "hypovolaemie",
@@ -1912,7 +1931,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie (Frequenz 140).",
                 NEXUS: "Kein HWS-Fokus, Prio liegt auf X!"
             },
-            lernziel: "PRIO 1: Tourniquet (C-ABCDE -> X-ABCDE!), Druckverband reicht nicht! Schocklage, Zugang für die Volumengabe vorbereiten (Notarzt/Notfallsanitäter), NA, Amputatversorgung."
+            lernziel: "PRIO 1: Tourniquet (C-ABCDE -> X-ABCDE!), Druckverband reicht nicht! Flach lagern, Zugang für die Volumengabe vorbereiten (Notarzt/Notfallsanitäter), NA, Amputatversorgung."
         },
         {
             id: "rs_shf_01",
@@ -1941,6 +1960,7 @@ const RS_SCENARIOS = {
                 { tokens: ["waerme"], text: "Wärmeerhalt (lag auf kalten Fliesen)", letter: "E", weight: 20, critical: false },
                 { tokens: ["dms"], text: "DMS rechtes Bein geprüft", letter: "D", weight: 15, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.bein],
             mouthState: "clear",
             pupils: "normal",
             flags: { fraktur: true },
@@ -1987,6 +2007,7 @@ const RS_SCENARIOS = {
                 { tokens: ["chest_seal"], text: "Stichwunde mit Chest Seal (Ventil) verschlossen", letter: "B", weight: 40, critical: true },
                 { tokens: ["call_pol"], text: "Polizei nachgefordert (Täter vor Ort?)", letter: "SZENE", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.brust],
             initialLayers: ["patient-tom-brust-rechts"],
             revCause: "spannungspneu",
             mouthState: "clear",
@@ -2009,7 +2030,7 @@ const RS_SCENARIOS = {
                 NEXUS: "Nicht beurteilbar (GCS/Schock), HWS-Schutz empfohlen bis Ausschluss.",
                 Thorax_insp: "Stichwunde rechts, rechte Thoraxhälfte bewegt sich kaum mit, Halsvenen gestaut."
             },
-            lernziel: "Wunde verschließen (Chest Seal?), O2, Entlastungspunktion (durch NA) vorbereiten, Schocklage."
+            lernziel: "Wunde mit Chest Seal (Ventil) abkleben, Sauerstoff nach Zielwert, Oberkörper erhöht, bei niedrigem Blutdruck flach, keine Schocklage. Spannungspneumothorax erkennen, sofort Notarzt, Entlastungspunktion (durch NA) vorbereiten."
         },
         {
             id: "rs_poly_sturz",
@@ -2036,8 +2057,10 @@ const RS_SCENARIOS = {
                 { tokens: ["man_hws", "hws"], text: "HWS stabilisiert/immobilisiert", letter: "A", weight: 30, critical: true },
                 { tokens: ["beckenschlinge"], text: "Beckenschlinge bei instabilem Becken", letter: "C", weight: 40, critical: true },
                 { tokens: ["vakuum"], text: "Vakuummatratze (Ganzkörperimmobilisation)", letter: "E", weight: 20, critical: false },
-                { tokens: ["waerme"], text: "Wärmeerhalt", letter: "E", weight: 15, critical: false }
+                { tokens: ["waerme"], text: "Wärmeerhalt", letter: "E", weight: 15, critical: false },
+                { tokens: ["psa"], text: "Schutzkleidung angelegt: Helm", letter: "SZENE", weight: 15, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.buckel],
             initialLayers: ["patient-wunde-kopf", "patient-tom-brust-links", "patient-tom-abdomenunten-links", "patient-tom-abdomenunten-rechts"],
             mouthState: "fluid",
             pupils: "aniso_r",
@@ -2056,7 +2079,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 NEXUS: "POSITIV: Vigilanzminderung, Ablenkende Verletzungen. HWS-Immobilisation zwingend!"
             },
-            lernziel: "Vollimmobilisation (HWS/Spineboard), Load & Go, Voranmeldung Schockraum, O2, Wärmeerhalt."
+            lernziel: "Vollimmobilisation (HWS, Schaufeltrage und Vakuummatratze), Load & Go, Voranmeldung Schockraum, O2, Wärmeerhalt."
         },
         {
             id: "rs_brand_01",
@@ -2084,6 +2107,7 @@ const RS_SCENARIOS = {
                 { tokens: ["waerme"], text: "Wärmeerhalt des Restkörpers", letter: "E", weight: 20, critical: false },
                 { tokens: ["o2_modal"], text: "Sauerstoff bei V.a. Inhalationstrauma", letter: "B", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.brust, NICHT_KUEHLEN],
             initialLayers: ["patient-verbrennung-brust", "patient-verbrennung-arm-rechts"],
             mouthState: "clear",
             pupils: "normal",
@@ -2102,7 +2126,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 NEXUS: "Hier nicht nötig: Die Verletzung hat keinen Unfallmechanismus, der die Halswirbelsäule gefährdet."
             },
-            lernziel: "Kühlung (nur kurz/lauwarm!), Wunden steril abdecken (Aluderm), Wärmeerhalt (Restkörper!), Volumenmangel antizipieren."
+            lernziel: "Nicht aktiv kühlen, steril und trocken abdecken, warm halten, Sauerstoff, Notarzt. Mit einem Volumenmangel rechnen."
         },
         {
             id: "rs_commotio_01",
@@ -2132,6 +2156,7 @@ const RS_SCENARIOS = {
                 { tokens: ["wund_sek", "druckverband"], text: "Platzwunde an der Stirn versorgt", letter: "E", weight: 20, critical: false },
                 { tokens: ["Neuro"], text: "Pupillen kontrolliert", letter: "D", weight: 15, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.kopf],
             initialLayers: ["patient-wunde-kopf"],
             mouthState: "clear",
             pupils: "normal",
@@ -2179,6 +2204,7 @@ const RS_SCENARIOS = {
                 { tokens: ["schiene", "alu_schiene", "vakuum"], text: "Unterschenkel geschient / immobilisiert", letter: "E", weight: 30, critical: true },
                 { tokens: ["dms"], text: "DMS geprüft", letter: "D", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.bein],
             requiredTargets: { schiene: "bein-links", alu_schiene: "bein-links" },
             initialLayers: ["patient-fraktur-unteschenkel-links", "patient-blut-bein-links"],
             mouthState: "clear",
@@ -2224,9 +2250,11 @@ const RS_SCENARIOS = {
             baseDecline: { rr: -0.12, hr: 0.12 },
             requiredActions: [
                 { tokens: ["blutungsraeume"], text: "Blutungsräume abgetastet (Abdomen!)", letter: "X", weight: 30, critical: true },
-                { tokens: ["knierolle", "schocklage"], text: "Lagerung: Bauchdecke entlasten / Schocklage", letter: "C", weight: 15, critical: false },
-                { tokens: ["toggle_rtw"], text: "Patient aus dem Gefahrenbereich (Straße) in den RTW gebracht", letter: "SZENE", weight: 20, critical: false }
+                { tokens: ["knierolle"], text: "Flach mit Knierolle gelagert (entlastet die Bauchdecke)", letter: "C", weight: 15, critical: false },
+                { tokens: ["toggle_rtw"], text: "Patient aus dem Gefahrenbereich (Straße) in den RTW gebracht", letter: "SZENE", weight: 20, critical: false },
+                { tokens: ["call_fw", "call_pol"], text: "Feuerwehr oder Polizei nachgefordert (eine von beiden reicht, sie sichern die Straße)", letter: "SZENE", weight: 15, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.bauch],
             initialLayers: ["patient-tom-abdomenoben-links"],
             revCause: "hypovolaemie",
             mouthState: "clear",
@@ -2247,7 +2275,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 NEXUS: "Unauffällig."
             },
-            lernziel: "Schockzeichen erkennen (Blutverlust nach innen!), Load & Go, Abdomen nicht unnötig palipieren, NA/RTH."
+            lernziel: "Schockzeichen erkennen (Blutverlust nach innen!), Load & Go, flach mit Knierolle lagern, Abdomen nicht unnötig palpieren, NA/RTH."
         },
         {
             id: "rs_quer_01",
@@ -2275,8 +2303,10 @@ const RS_SCENARIOS = {
                 { tokens: ["man_hws", "hws"], text: "HWS manuell stabilisiert / immobilisiert", letter: "A", weight: 30, critical: true },
                 { tokens: ["helm"], text: "Helmabnahme zu zweit", letter: "A", weight: 20, critical: false },
                 { tokens: ["vakuum"], text: "Vakuummatratze", letter: "E", weight: 30, critical: true },
-                { tokens: ["dms"], text: "Motorik & Sensibilität geprüft", letter: "D", weight: 20, critical: false }
+                { tokens: ["dms"], text: "Motorik & Sensibilität geprüft", letter: "D", weight: 20, critical: false },
+                { tokens: ["call_fw", "call_pol"], text: "Feuerwehr oder Polizei nachgefordert (eine von beiden reicht, sie sichern die Straße)", letter: "SZENE", weight: 15, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.buckel],
             mouthState: "clear",
             pupils: "normal",
             flags: { trauma: true, spinal: true },
@@ -2295,7 +2325,7 @@ const RS_SCENARIOS = {
                 NEXUS: "POSITIV: Neurologische Ausfälle (Lähmung). HWS-Schutz zwingend.",
                 dms: "Beide Beine schlaff, keine Sensibilität unterhalb des Bauchnabels. Arme intakt."
             },
-            lernziel: "Vollimmobilisation (Spineboard/Vakuum), Helmabnahme (zu zweit, Zug!), Neurogener Schock erkennen (Warm + Hypoton)."
+            lernziel: "Vollimmobilisation (Schaufeltrage und Vakuummatratze), Helmabnahme (zu zweit, Zug!), Neurogener Schock erkennen (Warm + Hypoton)."
         },
         {
             id: "rs_auge_01",
@@ -2323,6 +2353,7 @@ const RS_SCENARIOS = {
                 { tokens: ["betreuung"], text: "Patient beruhigt", letter: "uebergreifend", weight: 10, critical: false }
             ],
             contraActions: [
+                KEINE_SCHOCKLAGE.kopf,
                 { token: "spuelen", text: "Kein Spülen bei perforierender Augenverletzung mit Fremdkörper!", weight: 20 }
             ],
             mouthState: "clear",
@@ -2369,6 +2400,7 @@ const RS_SCENARIOS = {
                 { tokens: ["okh"], text: "Oberkörper hoch (Schonhaltung)", letter: "B", weight: 20, critical: false },
                 { tokens: ["Thorax_insp"], text: "Thorax inspiziert (paradoxe Atmung)", letter: "B", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.brust],
             initialLayers: ["patient-tom-brust-links"],
             mouthState: "clear",
             pupils: "normal",
@@ -2417,6 +2449,7 @@ const RS_SCENARIOS = {
                 { tokens: ["okh"], text: "Oberkörper 30° hochgelagert", letter: "B", weight: 15, critical: false }
             ],
             contraActions: [
+                KEINE_SCHOCKLAGE.kopf,
                 { token: "wendel", text: "Wendl-Tubus bei V.a. Schädelbasisbruch ist absolut kontraindiziert!", weight: 40 }
             ],
             initialLayers: ["patient-monokelheamatom", "patient-wunde-kopf"],
@@ -2463,8 +2496,9 @@ const RS_SCENARIOS = {
             requiredActions: [
                 { tokens: ["schiene", "vakuum"], text: "Oberschenkel immobilisiert (Vakuumschiene/-matratze)", letter: "E", weight: 30, critical: true },
                 { tokens: ["dms"], text: "DMS geprüft", letter: "D", weight: 20, critical: false },
-                { tokens: ["schocklage", "flach"], text: "Schockprophylaxe (Flachlagerung)", letter: "C", weight: 10, critical: false }
+                { tokens: ["flach"], text: "Flach gelagert (Schockprophylaxe)", letter: "C", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.bein],
             requiredTargets: { schiene: "bein-rechts" },
             initialLayers: ["patient-fraktur-oberschenkel-rechts"],
             revCause: "hypovolaemie",
@@ -2515,6 +2549,7 @@ const RS_SCENARIOS = {
                 { tokens: ["man_hws", "hws"], text: "HWS stabilisiert/immobilisiert", letter: "A", weight: 30, critical: true },
                 { tokens: ["call_pol"], text: "Polizei informiert (Suizidversuch)", letter: "SZENE", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.kopf],
             mouthState: "clear",
             pupils: "normal",
             lungSound: "rasseln",
@@ -2560,6 +2595,7 @@ const RS_SCENARIOS = {
             requiredActions: [
                 { tokens: ["amputat"], text: "Fingerteile (Amputat) gesichert", letter: "E", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.verletzt],
             requiredTargets: { druckverband: "rechts-unterarm", tourniquet: "rechts-arm" },
             initialLayers: ["patient-blut-arm-rechtsg"],
             mouthState: "clear",
@@ -2651,6 +2687,7 @@ const RS_SCENARIOS = {
                 { tokens: ["fremdk_stabi"], text: "Fremdkörper belassen und stabilisiert/umpolstert", letter: "X", weight: 40, critical: true },
                 { tokens: ["call_fw"], text: "Feuerwehr zur technischen Rettung (Zaun trennen)", letter: "SZENE", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.pfahl],
             initialLayers: ["patient-blut-bein-links"],
             mouthState: "clear",
             pupils: "normal",
@@ -2697,6 +2734,7 @@ const RS_SCENARIOS = {
                 { tokens: ["dms"], text: "DMS an Hand/Fuß geprüft", letter: "D", weight: 20, critical: false },
                 { tokens: ["call_pol"], text: "Polizei (Hund gesichert?)", letter: "SZENE", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.verletzt],
             requiredTargets: { druckverband: "rechts-unterarm" },
             initialLayers: ["patient-blut-arm-rechtsk"],
             mouthState: "clear",
@@ -2746,6 +2784,7 @@ const RS_SCENARIOS = {
                 { tokens: ["knierolle"], text: "Beine angewinkelt (Bauchdecke entlastet)", letter: "C", weight: 20, critical: false },
                 { tokens: ["waerme"], text: "Wärmeerhalt", letter: "E", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.bauch],
             initialLayers: ["patient-wunde-bauch"],
             mouthState: "clear",
             pupils: "normal",
@@ -2790,6 +2829,7 @@ const RS_SCENARIOS = {
             requiredActions: [
                 { tokens: ["okh"], text: "Oberkörper hochgelagert", letter: "B", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.brust],
             initialLayers: ["patient-tom-brust-links", "patient-tom-brust-rechts"],
             mouthState: "clear",
             pupils: "normal",
@@ -2836,6 +2876,7 @@ const RS_SCENARIOS = {
                 { tokens: ["chest_seal"], text: "Wunde mit Chest Seal (Ventil) verschlossen", letter: "B", weight: 50, critical: true },
                 { tokens: ["call_pol"], text: "Polizei (Schusswaffe gesichert?)", letter: "SZENE", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.brust],
             initialLayers: ["patient-tom-brust-links"],
             revCause: "spannungspneu",
             mouthState: "clear",
@@ -2858,7 +2899,7 @@ const RS_SCENARIOS = {
                 NEXUS: "Unauffällig.",
                 Thorax_insp: "Schusswunde links, bei jeder Einatmung hörbares Sauggeräusch und Blasenbildung."
             },
-            lernziel: "Wunde luftdicht verschließen (Chest Seal mit Ventil!), O2, Schocklage, NA."
+            lernziel: "Wunde mit Chest Seal (Ventil) abkleben, Sauerstoff nach Zielwert, Oberkörper erhöht, bei niedrigem Blutdruck flach, keine Schocklage. Auf Spannungspneumothorax achten, Notarzt."
         },
         {
             id: "rs_patella_01",
@@ -2887,6 +2928,7 @@ const RS_SCENARIOS = {
                 { tokens: ["kuehlung"], text: "Vorsichtig gekühlt", letter: "E", weight: 10, critical: false }
             ],
             contraActions: [
+                KEINE_SCHOCKLAGE.bein,
                 { token: "schiene", text: "Keine Schienung in Streckstellung – Knie in vorgefundener Stellung lagern!", weight: 20 },
                 { token: "alu_schiene", text: "Keine Schienung in Streckstellung – Knie in vorgefundener Stellung lagern!", weight: 20 }
             ],
@@ -2937,6 +2979,7 @@ const RS_SCENARIOS = {
                 { tokens: ["psa"], text: "Eigenschutz (Handschuhe, Schutzbrille)", letter: "SZENE", weight: 20, critical: false },
                 { tokens: ["entkleiden_oben"], text: "Kontaminierte Kleidung entfernt", letter: "E", weight: 15, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.verletzt],
             initialLayers: ["patient-verbrennung-arm-rechts"],
             mouthState: "clear",
             pupils: "normal",
@@ -2981,6 +3024,7 @@ const RS_SCENARIOS = {
             requiredActions: [
                 { tokens: ["amputat"], text: "Abgerissene Kopfhaut (Amputat) gesichert", letter: "E", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.kopf],
             requiredTargets: { druckverband: "kopf" },
             initialLayers: ["patient-wunde-kopf"],
             mouthState: "clear",
@@ -3095,7 +3139,7 @@ const RS_SCENARIOS = {
                 ekg: "Sinustachykardie.",
                 meningismus: "Kein Meningismus."
             },
-            lernziel: "Beruhigung (Postiktale Phase), Notarzt nachfordern (Kind wird nicht richtig wach), Fieber messen, Kühlung (Wadenwickel), Paracetamol-Zäpfchen durch Eltern oder Notarzt/Notfallsanitäter, Transport zum Ausschluss Meningitis."
+            lernziel: "Beruhigung (Postiktale Phase), stabile Seitenlage, Notarzt nachfordern (Kind wird nicht richtig wach), Fieber messen, Kühlung (Wadenwickel), Paracetamol-Zäpfchen durch Eltern oder Notarzt/Notfallsanitäter, Transport zum Ausschluss Meningitis."
         },
         {
             id: "rs_baby_sturz",
@@ -3124,6 +3168,7 @@ const RS_SCENARIOS = {
                 { tokens: ["vakuum"], text: "Schonende Immobilisation (Vakuummatratze Kind)", letter: "E", weight: 20, critical: false },
                 { tokens: ["betreuung"], text: "Eltern beruhigt", letter: "uebergreifend", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.kopf],
             mouthState: "clear",
             pupils: "normal",
             flags: { trauma: true },
@@ -3154,7 +3199,7 @@ const RS_SCENARIOS = {
             weight: 10,
             dispatch: "Einsatzstichwort: Kind apathisch. Weiblich, 1J, ca. 10 kg. Einsatzort: Wohnung.",
             story: "Ein 1-jähriges Kind liegt schlapp im Laufstall. Die Windel ist trocken.",
-            intro: "(Vater): Er hat seit 2 Tagen Durchfall und spuckt alles aus. Heute ist er gar nicht richtig wach geworden.",
+            intro: "(Vater): Sie hat seit 2 Tagen Durchfall und spuckt alles aus. Heute ist sie gar nicht richtig wach geworden.",
             fourS: { scene: "Kind wirkt 'wie eine Puppe' (Floppy Infant).", safety: "Infektionsgefahr (Rota/Noro?).", situation: "1 Kind.", support: "NA (Hypovolämischer Schock, schwieriger Zugang)." },
             sampler: { S: "Apathie, trockene Windel (Anurie), Erbrechen", A: "-", M: "-", P: "Gesund", L: "Nichts behalten", E: "Magen-Darm-Infekt", R: "Säuglinge trocknen schnell aus" },
             vitals: { hr: 170, spo2: 95, af: 25, rr: "70/40", bz: 60, temp: 37.5, gcs: 11, rhythm: "SR", stemi: false },
@@ -3274,7 +3319,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Heute morgen<br><strong>S</strong> – Stärke: Kritisch<br><strong>T</strong> – Zeitverlauf: Rasend schnell",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "Sofortiger Transport (Voranmeldung!), Eigenschutz (Infektion!), Venöser Zugang (durch NA, intraossär?), Schockbehandlung."
+            lernziel: "Atemweg freihalten (stabile Seitenlage), sofortiger Transport (Voranmeldung!), Eigenschutz (Infektion!), Venöser Zugang (durch NA, intraossär?), Schockbehandlung."
         },
         {
             id: "rs_ana_kind",
@@ -3330,8 +3375,8 @@ const RS_SCENARIOS = {
             weight: 12,
             dispatch: "Einsatzstichwort: Kind hat Reiniger getrunken. Weiblich, 2J, ca. 12 kg. Einsatzort: Küche.",
             story: "Ein 2-jähriges Kind sitzt weinend am Boden. Eine Flasche Rohrreiniger ist umgekippt.",
-            intro: "(Vater): Er hat geschrien... es riecht so chemisch aus dem Mund! Ich hab ihm Milch gegeben, war das falsch?",
-            fourS: { scene: "Kind speichelt stark (Schluckbeschwerden).", safety: "Chemikalien am Boden? Handschuhe!", situation: "1 Kind.", support: "NA (Verätzungsgefahr Ösophagus/Atemwege). Giftnotruf-Rücksprache." },
+            intro: "(Vater): Sie hat geschrien... es riecht so chemisch aus dem Mund! Ich hab ihr Milch gegeben, war das falsch?",
+            fourS: { scene: "Kind speichelt stark (Schluckbeschwerden).", safety: "Chemikalien am Boden? Handschuhe und Schutzbrille!", situation: "1 Kind.", support: "NA (Verätzungsgefahr Ösophagus/Atemwege). Giftnotruf-Rücksprache." },
             sampler: { S: "Starkes Speicheln, Weinen, Rötung Mund", A: "-", M: "-", P: "-", L: "Reiniger", E: "Unbeaufsichtigter Moment", R: "Verätzung" },
             vitals: { hr: 130, spo2: 98, af: 30, rr: "100/60", bz: 90, temp: 36.8, gcs: 15, rhythm: "SR", stemi: false },
             diagnosis: "Vergiftung / Ingestion (Reiniger)",
@@ -3342,7 +3387,8 @@ const RS_SCENARIOS = {
             baseDecline: {},
             requiredActions: [
                 { tokens: ["asservate"], text: "Flasche/Etikett gesichert (Giftnotruf)", letter: "E", weight: 20, critical: false },
-                { tokens: ["spuelen"], text: "Mund vorsichtig ausgespült (kein Erbrechen auslösen!)", letter: "E", weight: 20, critical: false }
+                { tokens: ["spuelen"], text: "Mund vorsichtig ausgespült (kein Erbrechen auslösen!)", letter: "E", weight: 20, critical: false },
+                { tokens: ["psa"], text: "Schutzkleidung angelegt: Handschuhe und Schutzbrille", letter: "SZENE", weight: 15, critical: false }
             ],
             contraActions: [
                 { token: "trinken", text: "Keine Flüssigkeit zu trinken geben (Erbrechen/Aspiration, Verätzung)!", weight: 30 }
@@ -3419,7 +3465,7 @@ const RS_SCENARIOS = {
             weight: 14,
             dispatch: "Einsatzstichwort: Sturz vom Stuhl. Weiblich, 3J, ca. 14 kg. Einsatzort: Wohnung (ungepflegt).",
             story: "Ein 3-jähriges Kind sitzt auf dem Sofa. Es hat blaue Flecken am Rücken und im Gesicht. Es weicht Berührungen aus.",
-            intro: "(Stiefvater): Der fällt dauernd hin. Ist voll tollpatschig. Jetzt hat er sich halt gestoßen. Braucht er wirklich einen Arzt?",
+            intro: "(Stiefvater): Die fällt dauernd hin. Ist voll tollpatschig. Jetzt hat sie sich halt gestoßen. Braucht sie wirklich einen Arzt?",
             fourS: {
                 scene: "Wohnung chaotisch. Erklärung der Eltern passt nicht zu den Verletzungen (verschiedene Altersstufen der Hämatome).",
                 safety: "Stimmung aggressiv/abweisend? Eigenschutz.",
@@ -3540,7 +3586,7 @@ const RS_SCENARIOS = {
                 OPQRST: "<br><strong>O</strong> – Onset (Beginn): Schleichend<br><strong>T</strong> – Zeitverlauf: Zunehmend schlechter",
                 ekg: "Sinustachykardie."
             },
-            lernziel: "BZ messen (High!), Kussmaul-Atmung erkennen, O2, NA (diabetisches Koma), Zugang vorbereiten (Volumen vorsichtig durch Notarzt/Notfallsanitäter)."
+            lernziel: "BZ messen (High!), Kussmaul-Atmung erkennen, stabile Seitenlage (GCS 9), O2, NA (diabetisches Koma), Zugang vorbereiten (Volumen vorsichtig durch Notarzt/Notfallsanitäter)."
         },
         {
             id: "rs_verbruehung_kind",
@@ -3569,6 +3615,7 @@ const RS_SCENARIOS = {
                 { tokens: ["waerme"], text: "Wärmeerhalt (Hypothermiegefahr beim Kleinkind!)", letter: "E", weight: 30, critical: true },
                 { tokens: ["entkleiden_oben"], text: "Nasse Kleidung entfernt", letter: "E", weight: 15, critical: false }
             ],
+            contraActions: [NICHT_KUEHLEN],
             mouthState: "clear",
             pupils: "normal",
             flags: { trauma: true, burn: true },
@@ -3615,6 +3662,7 @@ const RS_SCENARIOS = {
                 { tokens: ["dms"], text: "DMS geprüft", letter: "D", weight: 20, critical: false },
                 { tokens: ["kuehlung"], text: "Gekühlt", letter: "E", weight: 10, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.verletzt],
             requiredTargets: { alu_schiene: "arm-links", schiene: "arm-links" },
             mouthState: "clear",
             pupils: "normal",
@@ -3706,6 +3754,7 @@ const RS_SCENARIOS = {
                 { tokens: ["wund_sek", "druckverband"], text: "Wunde an der Stirn versorgt", letter: "E", weight: 15, critical: false },
                 { tokens: ["Neuro"], text: "Pupillen kontrolliert", letter: "D", weight: 20, critical: false }
             ],
+            contraActions: [KEINE_SCHOCKLAGE.kopf],
             mouthState: "clear",
             pupils: "normal",
             flags: { trauma: true },
@@ -3778,7 +3827,7 @@ const RS_SCENARIOS = {
             weight: 9,
             dispatch: "Einsatzstichwort: Kind schreit unstillbar. Weiblich, 9 Monate, ca. 9 kg. Einsatzort: Wohnung.",
             story: "Ein 9 Monate altes Baby schreit plötzlich gellend, zieht die Beine an, ist dann kurz ruhig und blass, dann schreit es wieder.",
-            intro: "(Mutter): Er ist so blass! Und er hat gerade gebrochen... da war Blut in der Windel, so schleimig!",
+            intro: "(Mutter): Sie ist so blass! Und sie hat gerade gebrochen... da war Blut in der Windel, so schleimig!",
             fourS: { scene: "Kind wirkt in den schmerzfreien Intervallen apathisch.", safety: "Keine Gefahr erkennbar.", situation: "1 Säugling.", support: "NA (Akutes Abdomen beim Säugling, Zugang schwierig)." },
             sampler: { S: "Kolikartige Schmerzen, Erbrechen, Blutiger Schleimstuhl", A: "-", M: "-", P: "Infekt vor kurzem?", L: "Milch erbrochen", E: "Plötzlicher Beginn", R: "-" },
             vitals: { hr: 160, spo2: 96, af: 35, rr: "80/50", bz: 90, temp: 37.1, gcs: 14, rhythm: "SR", stemi: false },

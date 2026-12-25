@@ -89,6 +89,12 @@
 .rea-ring .bahn { stroke: rgba(33, 64, 62, .17); stroke-width: 7; } .rea-ring .lauf { stroke: var(--marke); stroke-width: 7; stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 1; }
 .rea-ring.ist-voll .lauf { stroke: #e39a10; }
 .rea-frist { position: absolute; top: 13px; right: 13px; max-width: calc(100% - 26px); font-size: 14.5px; background: rgba(255, 255, 255, .95); color: #21403e; border-radius: 999px; padding: 4px 12px; } .rea-frist:empty { display: none; } .rea-frist b { font-weight: 900; font-variant-numeric: tabular-nums; }
+/* KI-Hinweis (Daniel 24.12.2026): oben links, über dem Kopf der liegenden Figur. Rechts oben steht die Uhr, unten das Team. Nimmt keine Tipps an.
+   Auf kleinen Bühnen zweizeilig oder flach am Rand (masse() in rea-fenster.js), damit er weder an die Uhr noch an den Kopf stößt und den Beatmungsbeutel kaum verdeckt. */
+.rea-ki { position: absolute; left: 13px; top: 13px; padding: 3px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.25; white-space: nowrap; color: #fff; background: rgba(13, 36, 39, .8); pointer-events: none; }
+.rea-buehne.ki-zwei .rea-ki { left: 9px; top: 9px; width: min-content; padding: 2px 5px; font-size: 10px; line-height: 1.15; white-space: normal; }
+.rea-buehne.ki-flach .rea-ki { left: 12px; top: 4px; padding: 2px 6px; font-size: 10px; line-height: 1.15; }
+.rea-bildfehler:not([hidden]) ~ .rea-ki { display: none; }
 .rea.ist-bewegt .rea-buehne::after { content: "bewegt sich"; position: absolute; right: 13%; top: 42%; padding: 4px 12px; border-radius: 999px; background: #21403e; color: #fff; font-size: 15px; font-weight: 700; }
 /* Solange noch niemand drückt, steht die Lage dort, wo später der Monitor ist */
 .rea-szene { grid-area: monitor; display: none; margin: 0 10px; padding: 4px 4px 0; min-height: 0; overflow-y: auto; }

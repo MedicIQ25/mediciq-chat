@@ -460,3 +460,123 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 15px 
     border-left: 4px solid #179299; background: rgba(23, 146, 153, 0.10);
 }
 .bonus-hinweis p { margin: 8px 0 0; color: var(--text-lightgray); font-size: 0.95rem; line-height: 1.45; }
+
+/* ---------- KI-Hinweis (Daniel 24.12.2026): fest an jeder Szene mit Patientenfigur, unten links. Oben links sitzt im
+   RS-Simulator das Notarzt-Schild, oben rechts Bonus-Schild und Maßnahmen am Kind. Nimmt keine Tipps an. ---------- */
+.ki-schild {
+    display: inline-block; box-sizing: border-box; padding: 3px 7px; border-radius: 6px; pointer-events: none; -webkit-user-select: none; user-select: none;
+    font: 700 0.69rem/1.25 Lato, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0.01em; white-space: nowrap;
+    color: #fff; background: rgba(13, 36, 39, 0.8);
+}
+#ki-schild { position: absolute; left: 12px; bottom: 12px; z-index: 205; }
+.ki-satz { margin: -14px 0 24px; font-size: 0.9rem; line-height: 1.5; color: var(--text-muted, #94a3b8); }
+
+/* ---------- Auswertung nach dem Einsatz: Reihenfolge und Nachlesen (showEvaluation() in js/rs-engine.js) ---------- */
+/* Farben wie im NotSan-Simulator (dunkel). Der RS-Simulator hat keine helle Fassung. */
+.eval-content {
+    --ausw-petrol: #62c9cf; --ausw-rot: #ff9a8f; --ausw-orange: #f5b14c; --ausw-gruen: #5bd98f;
+    --surface-4: #111; --line-soft: #333; --line: #555; --text-soft: #dddddd; --text-strong: #ffffff; --text-dim: #aaaaaa;
+    --log-line: rgba(255, 255, 255, 0.08); --c-red: #e74c3c; --c-orange: #f39c12; --c-green: #2ecc71; --hover-soft: rgba(255, 255, 255, 0.05);
+}
+.ausw-kopf { display: flex; align-items: center; gap: 16px; margin: 2px 0 16px; text-align: left; }
+.ausw-kopf .score-circle { flex: none; width: 88px; height: 88px; margin: 0; border-width: 5px; font-size: 1.7rem; box-sizing: border-box; }
+.ausw-kopf p { margin: 0; }
+.ausw-note { color: var(--text-strong); font-size: 1.2rem; font-weight: 700; }
+.ausw-satz { padding-top: 3px; color: var(--text-soft); line-height: 1.4; }
+.ausw-satz strong { color: var(--ausw-orange); }
+.ausw-zeit { padding-top: 3px; color: var(--text-dim); font-size: 0.9rem; }
+.ausw-karte {
+    padding: 14px 16px; text-align: left; color: var(--text-soft); line-height: 1.45;
+    background: var(--surface-4); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.ausw-karte h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 8px; color: var(--text-strong); font-size: 1.05rem; line-height: 1.3; }
+.ausw-karte h3 small { flex: none; color: var(--text-dim); font-size: 0.8rem; font-weight: 400; }
+.ausw-karte h4 { margin: 12px 0 2px; color: var(--ausw-petrol); font-size: 0.9rem; }
+.ausw-karte p { margin: 2px 0 0; font-size: 0.95rem; overflow-wrap: anywhere; }
+.ausw-schwer { background: rgba(231, 76, 60, 0.12); border-color: rgba(231, 76, 60, 0.45); border-left: 4px solid var(--c-red); }
+.ausw-schwer > h3 { color: var(--ausw-rot); }
+.ausw-klein { background: rgba(243, 156, 18, 0.10); border-color: rgba(243, 156, 18, 0.40); border-left: 4px solid var(--c-orange); }
+.ausw-klein > h3 { color: var(--ausw-orange); }
+.ausw-gut { background: rgba(46, 204, 113, 0.10); border-color: rgba(46, 204, 113, 0.40); border-left: 4px solid var(--c-green); }
+.ausw-gut > h3 { color: var(--ausw-gruen); }
+/* Ein Punkt: Titel links, Abzug rechts, Erklärung darunter */
+.ausw-liste { margin: 0; padding: 0; list-style: none; }
+.ausw-punkt { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 8px 0; border-top: 1px solid var(--log-line); }
+.ausw-punkt:first-child { padding-top: 2px; border-top: 0; }
+.ausw-punkt > p, .ausw-punkt > ul, .ausw-zusatz { grid-column: 1 / -1; }
+.ausw-zusatz { color: var(--text-dim); font-size: 0.82rem; }
+.ausw-zusatz b { color: var(--ausw-rot); }
+.ausw-titel { color: var(--text-strong); font-weight: 700; overflow-wrap: anywhere; }
+.ausw-kosten { color: var(--text-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ausw-punkt > ul { margin: 4px 0 0; padding-left: 18px; font-size: 0.95rem; }
+.ausw-punkt > ul li { margin-top: 3px; }
+.ausw-zeilen { --c-green: var(--ausw-gruen); }
+.ausw-zeilen p { padding: 5px 0; border-top: 1px solid var(--log-line); }
+.ausw-zeilen h3 + p { padding-top: 0; border-top: 0; }
+/* Nachlesen */
+.ausw-nachlesen { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--log-line); }
+.ausw-nachlesen h4 { margin: 0 0 6px; color: var(--text-strong); font-size: 0.95rem; }
+.ausw-lektion {
+    display: grid; align-content: center; min-height: 48px; box-sizing: border-box; margin-top: 8px; padding: 8px 14px;
+    color: var(--text-soft); font-size: 0.9rem; line-height: 1.35; text-decoration: none;
+    background: rgba(23, 146, 153, 0.16); border: 1px solid rgba(23, 146, 153, 0.6); border-radius: 10px;
+}
+.ausw-lektion strong { color: var(--text-strong); font-size: 0.98rem; }
+.ausw-lektion:hover { background: rgba(23, 146, 153, 0.3); }
+.ausw-links { display: flex; flex-wrap: wrap; column-gap: 20px; }
+.ausw-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ausw-petrol); font-size: 0.95rem; font-weight: 700; text-underline-offset: 3px; }
+/* Fuß: drei Knöpfe, darüber der Hinweis, solange unten noch etwas liegt */
+#eval-list.ausw-mehr-unten { -webkit-mask-image: linear-gradient(#000 calc(100% - 84px), rgba(0, 0, 0, 0.12)); mask-image: linear-gradient(#000 calc(100% - 84px), rgba(0, 0, 0, 0.12)); }
+#eval-footer { position: relative; }
+.ausw-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ausw-knopf {
+    min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+    background: transparent; color: var(--text-strong); font: inherit; font-size: 1rem; font-weight: 700; line-height: 1.25; text-wrap: balance;
+}
+.ausw-knopf:hover { background: var(--hover-soft); }
+.ausw-haupt { grid-column: 1 / -1; background: #12757a; border-color: #12757a; color: #fff; }
+.ausw-haupt:hover { background: #0f6266; }
+#ausw-mehr {
+    position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 2;
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px; white-space: nowrap; cursor: pointer;
+    border: 1px solid rgba(23, 146, 153, 0.7); border-radius: 999px; background: #0d3f43; color: #fff;
+    font: inherit; font-size: 0.95rem; font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+#ausw-mehr::after { content: ''; width: 8px; height: 8px; margin-top: -5px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ausw-lektion:focus-visible, .ausw-link:focus-visible, .ausw-knopf:focus-visible, #ausw-mehr:focus-visible, #eval-list summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* „Protokoll der Reanimation“ zum Aufklappen: ganze Zeile antippbar */
+#eval-list summary { min-height: 44px; box-sizing: border-box; padding: 11px 0; line-height: 22px; cursor: pointer; }
+/* Startseite: Hinweis nach „Noch ein Einsatz aus diesem Thema“ */
+.ausw-vorwahl { flex: none; box-sizing: border-box; max-width: 900px; margin: -20px 0; padding: 12px 16px; text-align: center; border: 1px solid rgba(23, 146, 153, 0.5); border-radius: 10px; background: rgba(23, 146, 153, 0.12); color: var(--text-main); font-size: 0.9rem; }
+@media (min-width: 740px) { /* breiter als bisher (640px): alle drei Knöpfe in eine Zeile, mehr Platz für die Liste */
+    .eval-content { max-width: 700px; max-height: min(94vh, 780px); padding-top: 24px; }
+    #eval-footer { padding: 14px 0 22px; }
+    .ausw-knoepfe { grid-template-columns: 1.35fr 1fr 1.1fr 0.9fr; }
+    .ausw-haupt { grid-column: auto; }
+    .ausw-knopf { font-size: 0.95rem; }
+}
+@media (max-width: 739px) {
+    .eval-content > h2 { margin-bottom: 8px; font-size: 1.15rem; }
+    .ausw-kopf { gap: 14px; margin-bottom: 12px; }
+    .ausw-kopf .score-circle { width: 76px; height: 76px; font-size: 1.5rem; }
+    .ausw-karte { padding: 12px; }
+    .eval-content .eval-block { margin-bottom: 14px; }
+    #eval-footer { padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); margin-top: 0; }
+    #eval-list { padding-right: 0; }
+    .ausw-knoepfe { grid-template-columns: 1.25fr 1fr; gap: 8px; }
+    .ausw-haupt { grid-column: auto; }
+    .ausw-knopf { padding: 8px 6px; font-size: 0.95rem; }
+    .ausw-vorwahl { margin: 0; }
+}
+.ausw-karte .ok { color: var(--ausw-gruen); }
+.ausw-karte .abcde-bars { margin: 0; }
+.ausw-neben, .ausw-karte p.ausw-neben { margin: 8px 0 0; color: var(--text-dim); font-size: 0.85rem; }
+#eval-list > .ausw-neben { margin: 0 0 10px; }
+
+/* Tablet quer und hoch (801 bis 1279 px): Der Blutdruck ist breiter als ein Feld und schob die Reihe über den Rand.
+   Er bekommt zwei Felder; „dense“ füllt die Reihen auf (HF, SpO₂, AF, BZ / RR, Temp, GCS). */
+@media (min-width: 801px) and (max-width: 1279px) {
+    .vital-values { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
+    .vital-values .v-box { min-width: 0; }
+    .vital-values .v-box.white { grid-column: span 2; }
+}

@@ -39,6 +39,7 @@
             <p class="sim-howto">
                 <strong>So funktioniert's:</strong> Wähle ein Einsatz-Thema. Verschaffe dir mit dem 4S-Schema einen Überblick, arbeite den Patienten systematisch nach dem xABCDE-Schema ab und erhebe die Anamnese (SAMPLER, OPQRST). Behalte den Monitor im Blick, führe die Maßnahmen deiner RS-Kompetenz durch, fordere rechtzeitig den Notarzt nach und übergib den Patienten strukturiert nach SINNHAFT.
             </p>
+            <p class="ki-satz">Die Patientenbilder, die Stimmen und die Geräusche von Patient und Umgebung sind mit KI erstellt. Es sind keine echten Menschen.</p>
             <div class="desc-grid">
                 <div class="category-desc" onclick="pickCategory('intern')">
                     <div class="cat-icon">🫀</div>
@@ -74,7 +75,7 @@
         <div id="top-display">
             <div id="patient-view">
                 <img id="layer-trage-rtw" data-src="trage-rtw.webp" class="layer hidden" alt="">
-                <img id="patient-body" alt="Patient">
+                <img id="patient-body" alt="Patient, Bild mit KI erstellt">
 
                 <img id="layer-guedel" data-src="patient-guedel.webp" class="layer hidden" style="z-index: 100;" alt="">
                 <img id="layer-wendel" data-src="patient-wendeltubus.webp" class="layer hidden" style="z-index: 100;" alt="">
@@ -148,6 +149,8 @@
                 <div id="na-badge" class="hidden"></div>
                 <!-- C2: Schild für seltene Fälle (RS_BONUS_FAELLE in js/rs-engine.js), oben rechts in der Szene -->
                 <div id="bonus-schild" class="bonus-schild hidden" role="note"></div>
+                <!-- KI-Hinweis: ein Schild je Szene, unten links, in jeder Ansicht über allen Ebenen. Der Alternativtext von #patient-body sagt dasselbe -->
+                <div id="ki-schild" class="ki-schild" aria-hidden="true">Mit KI erstellt</div>
             </div>
 
             <div id="monitor-view">

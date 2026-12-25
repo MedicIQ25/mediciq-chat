@@ -247,6 +247,7 @@ function confirmProc() {
     } else { p.pendingTarget = null; p.pendingTargetLabel = ''; }
     if (currentAction.token === 'RR_Measure') p.rrInterval = parseInt(document.getElementById('rr-interval-select').value, 10) || 0;
     document.getElementById('material-modal')?.classList.add('hidden');
+    fehlerBeimBeginn(currentAction);
     startTimer(currentAction, currentActionDelegated);
 }
 function closeModal() {
@@ -547,29 +548,55 @@ function closeBleedingModal() {
 // MUNDRAUM
 // ------------------------------------------------------------------------------------------
 let mouthLightBound = false, mouthState = 'clear';
+// Abbrechen kostet nichts (Runde 6): Ist der Blick in den Mund in diesem Einsatz ein Fehler (Pseudokrupp), öffnet das Fenster dunkel.
+// Der Fehler zählt erst, wenn man wirklich leuchtet. Nur mit der Maus über das Bild zu fahren (unter einer halben Sekunde), ist noch kein Leuchten.
+const MUND_LEUCHTEN_MS = 500;
+let mundBegonnen = true, mundSeit = null;
+function mundVerboten() { return (p.activeCase.contraActions || []).some(c => c.token === 'mundraum') && !p.evaluation.contraDone.includes('mundraum'); }
+function mundBeginnen() {
+    if (mundBegonnen) return;
+    checkContra('mundraum');
+    mundZeigen();
+}
 function showMouthModal() {
+    mundBegonnen = !mundVerboten(); mundSeit = null;
+    if (mundBegonnen) mundZeigen();
+    else {
+        document.getElementById('mouth-content').innerHTML = '👅';
+        document.getElementById('mouth-feedback').textContent = 'Leuchte in den Mundraum...';
+    }
+    const md = document.getElementById('mouth-darkness');
+    md.style.setProperty('--light-x', mundBegonnen ? '50%' : '-100%'); md.style.setProperty('--light-y', '50%');
+    if (!mouthLightBound) {
+        const mc = document.getElementById('mouth-container');
+        const move = (e) => {
+            e.preventDefault(); const pt = lampeUeberFinger(e, (e.touches && e.touches[0]) || e); const r = mc.getBoundingClientRect(); md.style.setProperty('--light-x', (pt.clientX - r.left) + 'px'); md.style.setProperty('--light-y', (pt.clientY - r.top) + 'px');
+            if (mundSeit === null) mundSeit = e.timeStamp;
+            if (e.touches || e.buttons || e.timeStamp - mundSeit >= MUND_LEUCHTEN_MS) mundBeginnen();
+        };
+        mc.addEventListener('pointermove', move); mc.addEventListener('touchmove', move, { passive: false });
+        mc.addEventListener('pointerdown', e => { if (!mundBegonnen) { move(e); mundBeginnen(); } }); mc.addEventListener('pointerleave', () => { mundSeit = null; });
+        mouthLightBound = true;
+    }
+    document.getElementById('mouth-modal')?.classList.remove('hidden');
+}
+function mundZeigen() {
+    mundBegonnen = true;
     mouthState = p.mouthCleared ? 'clear' : (p.activeCase.mouthState || 'clear');
     const content = document.getElementById('mouth-content');
     content.innerHTML = mouthState === 'clear' ? '👅<br><span style="font-size:1rem; color:#2ecc71;">Mundraum frei</span>'
         : mouthState === 'fluid' ? '🤢<br><span style="font-size:1rem; color:#e74c3c;">Sekret / Erbrochenes / Blut!</span>'
         : '🥜<br><span style="font-size:1rem; color:#e74c3c;">Fremdkörper sichtbar!</span>';
     document.getElementById('mouth-feedback').innerHTML = `<span style="color:#ddd;">${escHtml(finding('Mund', 'Mundraum frei.'))}</span>`;
-    const md = document.getElementById('mouth-darkness');
-    md.style.setProperty('--light-x', '50%'); md.style.setProperty('--light-y', '50%');
-    if (!mouthLightBound) {
-        const mc = document.getElementById('mouth-container');
-        const move = (e) => { e.preventDefault(); const pt = lampeUeberFinger(e, (e.touches && e.touches[0]) || e); const r = mc.getBoundingClientRect(); md.style.setProperty('--light-x', (pt.clientX - r.left) + 'px'); md.style.setProperty('--light-y', (pt.clientY - r.top) + 'px'); };
-        mc.addEventListener('pointermove', move); mc.addEventListener('touchmove', move, { passive: false });
-        mouthLightBound = true;
-    }
-    document.getElementById('mouth-modal')?.classList.remove('hidden');
 }
 function closeMouthModal() {
     document.getElementById('mouth-modal')?.classList.add('hidden');
     hideLayer('layer-absaugen');
+    if (!mundBegonnen) return; // abgebrochen, bevor es losging: kein Fehler, kein Befund
     if (!done('mundraum')) { markDone('mundraum'); addToLog(`<strong>Mundraum:</strong> ${escHtml(finding('Mund', 'frei'))}`); refreshTab(); }
 }
 function actionMouth(type) {
+    if (!mundBegonnen) { document.getElementById('mouth-darkness').style.setProperty('--light-x', '50%'); mundBeginnen(); }
     const fb = document.getElementById('mouth-feedback');
     if (type === 'suction') {
         showLayer('layer-absaugen');
@@ -664,6 +691,7 @@ function exportPDF() {
         <div class="scores"><div>Gesamt<strong>${ev.overallScore}%</strong></div>${['X', 'A', 'B', 'C', 'D', 'E'].map(l => `<div>${l}<strong>${ev['score' + l]}%</strong></div>`).join('')}</div>
         ${errors.length ? `<h2>⚠️ Kritische Behandlungsfehler</h2><div class="err"><ul>${errors.map(e => `<li>${escHtml(e)}</li>`).join('')}</ul></div>` : ''}
         ${missed ? `<h2>❗ Vergessene Maßnahmen / Fehler</h2><ul>${missed}</ul>` : ''}
+        ${auswOhneAbzug().length ? `<h2>Hinweise (ohne Einfluss auf die Note)</h2><ul>${auswOhneAbzug().map(z => `<li>${z}</li>`).join('')}</ul>` : ''}
         ${c.lernziel ? `<h2>📖 Musterlösung</h2><div class="box">${escHtml(c.lernziel)}</div>` : ''}
         ${p.rea ? ReaAnschluss.auswertungHtml(true) : ''}
         <h2>⏱️ Zeitstrahl</h2><table><tbody>${logEntries.map(e => `<tr><td>${e}</td></tr>`).join('')}</tbody></table>
@@ -698,8 +726,10 @@ function applyStartPreselection() {
     storageRemove('mediciq_rs_last_category');
     if (focus && focus.category && sel) sel.value = focus.category;
     else if (last && sel) sel.value = last;
-    if (focus && focus.letter) {
-        document.querySelector('.setup-info')?.insertAdjacentHTML('beforeend', `<div class="focus-banner">🎯 <strong>Fokus für diesen Einsatz:</strong> ${escHtml(focus.letter)} – ${escHtml(focus.name)} (deine Schwachstelle aus dem letzten Einsatz).</div>`);
+    if (focus && focus.category) {
+        const punkt = String(focus.punkt || ''), vergessen = punkt.replace(/^Vergessen: /, '');
+        const letzter = !punkt ? '' : vergessen !== punkt ? ` Zuletzt vergessen: ${vergessen}.` : ` Aus dem letzten Einsatz: ${punkt}.`;
+        document.querySelector('.setup-info')?.insertAdjacentHTML('beforebegin', `<p class="ausw-vorwahl">Das Thema ist schon ausgewählt.${escHtml(letzter)}</p>`);
     }
 }
 

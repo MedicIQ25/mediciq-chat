@@ -25,7 +25,7 @@ function asset(file) { return RS_ASSET_BASE + file; }
 const ACTIONS = {
     ANAMNESE: [
         { label: '4S-Erkundung durchführen', token: '4s_check', time: 0 },
-        { label: 'Schutzausrüstung anlegen (Handschuhe, FFP2, Brille, Kittel)', token: 'psa', time: 3 },
+        { label: 'Schutzausrüstung anlegen (Handschuhe, FFP2, Brille, Kittel, Helm)', token: 'psa', time: 3 },
         { label: 'Oberkörper entkleiden', token: 'entkleiden_oben', time: 4 },
         { label: 'Hose entfernen', token: 'entkleiden_unten', time: 4 },
         { label: 'SAMPLER-Anamnese', token: 'SAMPLER' },

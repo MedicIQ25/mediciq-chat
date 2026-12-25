@@ -64,7 +64,7 @@ function neu(o) {
         takt: null, muedeGesagt: false, guete: 1, durchblutung: 0, zurueck: null,
         rundeSeit: null, runde: 0, kontrollen: 0,
         rhythmus: fall.rhythmus || 'VF', kreislauf: false, kreislaufSeit: null, gesehen: null,
-        schocks: 0, schockT: [], vorgeladen: 0, defi: { geladen: false, laedtBis: null, seit: null }, angesagt: false, vektorDa: null, vektorT: null, lyseT: null,
+        schocks: 0, schockT: [], serie: 0, vorgeladen: 0, defi: { geladen: false, laedtBis: null, seit: null }, angesagt: false, vektorDa: null, vektorT: null, lyseT: null,
         pads: v.pads ? 0 : null, beatmung: v.sga ? 'sga' : (v.bvm ? 'bvm' : null), beatmungT: v.sga || v.bvm ? 0 : null, sgaT: v.sga ? 0 : null, kapno: v.kapno ? 0 : null,
         beutel: false, tubus: null,             // beutel: Der Beutel ist da, wirkt aber nicht, weil der Mund voll ist
         zugang: v.zugang || null, zugangT: v.zugang ? 0 : null, ivVersuche: 0, vorbereitet: v.vorbereitet ? 0 : null,
@@ -103,6 +103,18 @@ function neu(o) {
     const gegeben = mittel => z.gaben.filter(g => g.mittel === mittel);
     const letzteAdr = () => { const a = gegeben('adr'); return a.length ? a[a.length - 1] : null; };
     const mundVoll = () => !!fall.mund && z.mundFrei == null;                          // Im Mund liegt etwas, das noch niemand abgesaugt hat
+    // Schockserie (Niedersachsen, NUN 2026, S. 27): Das Kammerflimmern beginnt vor euren Augen und die Pads kleben schon. Dann sind bis zu
+    // regel.schockserie Schocks direkt hintereinander richtig. Ein Schock und danach 2 Minuten drücken bleibt genauso richtig.
+    const SERIE_ZEIT = 30;                                                             // so lange nach einem Schock der Serie ist die nächste Kontrolle nicht „zu früh“
+    const serieGeht = () => !!regel.schockserie && !aed && beobachtet && !!v.pads;
+    const serieOffen = () => serieGeht() && z.serie > 0 && z.serie === z.schocks && z.schocks < regel.schockserie && z.t - z.schockT[z.schocks - 1] < SERIE_ZEIT;
+    const serieMehr = () => z.serie > 1 ? z.serie - 1 : 0;                             // für das Adrenalin zählen die Schocks der Serie zusammen als einer
+    // Hessen (K12, S. 17): Weiterdrücken ist bei einem geordneten Rhythmus auch richtig, solange das gemessene CO₂ nicht stark steigt und kein Lebenszeichen da ist
+    const weiterErlaubt = () => { const zn = zeichen(); return !!regel.pulsNurBeiZeichen && !aed && z.kapno != null && !!z.beatmung && !zn.co2 && !zn.bewegung; };
+    // Naloxon ohne Zugang: Menge und Weg des Landes. Nur, wenn das Gegenmittel hier wirklich Naloxon ist. Liegt der Zugang, bleibt alles wie sonst.
+    const istNaloxon = () => (fall.gegenmittel || ursache('intoxikation').gegenmittel) === 'naloxon';
+    const ohneZugang = x => x === 'intoxikation' && !rs && !z.zugang && !!regel.naloxon && istNaloxon() ? regel.naloxon : null;
+    const naloxonText = (s, n) => { if (n) ['ich', 'an', 'ok'].forEach(k => { s[k] = s[k].replace('Naloxon', 'Naloxon, ' + n.mg + ' Milligramm ' + n.weg); }); return s; };
     function laeuft(typ, extra) {
         if (typ === 'fragen') return !!z.gespraech && (extra == null || z.gespraech.x === extra);
         const passt = a => a.typ === typ && (extra == null || a.extra === extra);
@@ -114,7 +126,7 @@ function neu(o) {
     const REIHENFOLGE = ['kollege', 'nef', 'ich', 'na'];
     const nurAb = (typ, extra) => typ === 'behandeln' ? ursache(extra).nur : D.AUFGABEN[typ].nur;
     const darf = (p, typ, extra) => { const n = nurAb(typ, extra); return !n || (n === 'arzt' ? p.beruf === 'arzt' : p.beruf !== 'rs'); };
-    const saetze = (typ, extra) => typ === 'sehen' ? sehen(extra) : typ === 'behandeln' ? Object.assign({}, ursache(extra), extra === RICHTIG[0] ? fall.tun : null) : typ === 'notruf' ? fall.notruf || (rtwRufen ? D.NOTRUF_RS : D.AUFGABEN.notruf) : typ === 'vektor' && regel.energieFest ? Object.assign({}, D.AUFGABEN.vektor, D.VEKTOR_FEST) : D.AUFGABEN[typ];
+    const saetze = (typ, extra) => typ === 'sehen' ? sehen(extra) : typ === 'behandeln' ? naloxonText(Object.assign({}, ursache(extra), extra === RICHTIG[0] ? fall.tun : null), ohneZugang(extra)) : typ === 'notruf' ? fall.notruf || (rtwRufen ? D.NOTRUF_RS : D.AUFGABEN.notruf) : typ === 'vektor' && regel.energieFest ? Object.assign({}, D.AUFGABEN.vektor, D.VEKTOR_FEST) : D.AUFGABEN[typ];
     const fuelle = (text, name, extra) => (text || '').replace('{n}', name).replace('{x}', extra);
     const freie = () => z.personen.filter(p => p.id !== z.drueckt && !p.aufgabe);
     function wer(typ, extra) {
@@ -278,6 +290,8 @@ function neu(o) {
             const vorher = letzteAdr();
             if (!vorher) {
                 if (z.gesehen == null) return { art: 'zuFrueh', id: 'adrOhneRhythmus', satz: 'Noch nicht. Sieh dir erst den Rhythmus an.', text: 'Adrenalin kam, bevor du den Rhythmus gesehen hast. Erst die Kontrolle zeigt, wann es dran ist.' };
+                // Schocks der Serie zählen für das Adrenalin zusammen als einer (Niedersachsen, NUN 2026, S. 27)
+                if (flimmert && serieMehr() && z.schocks - serieMehr() < regel.adrSchock) return { art: 'zuFrueh', id: 'adrFrueh', satz: 'Noch nicht. Die Schocks der Serie zählen für Adrenalin zusammen als ein Schock.', text: 'Adrenalin kam zu früh. Bei ' + flimmerName() + ' gibst du es in deinem Bundesland erst nach dem ' + regel.adrSchock + '. Schock. Die Schocks der Serie zählen dabei zusammen als ein Schock.' };
                 if (flimmert && z.schocks < regel.adrSchock) return { art: 'zuFrueh', id: 'adrFrueh', satz: 'Noch nicht. Bei ' + flimmerName() + ' gibst du Adrenalin erst nach dem ' + regel.adrSchock + '. Schock.', text: 'Adrenalin kam ' + schonNach(z.schocks) + ' Schock. Bei ' + flimmerName() + ' gibst du es ' + (landBekannt ? 'in deinem Bundesland ' : '') + 'erst nach dem ' + regel.adrSchock + '. Schock.' };
             } else {
                 const ab = z.t - vorher.t;
@@ -399,7 +413,7 @@ function neu(o) {
     function anstossen() {
         const flimmert = !!SCHOCKBAR[z.gesehen];
         let id = null, satz = '';
-        if (!rs && !gegeben('adr').length && (!flimmert || z.schocks >= regel.adrSchock)) { id = 'adr'; satz = 'Hat er schon Adrenalin bekommen?'; }
+        if (!rs && !gegeben('adr').length && (!flimmert || z.schocks >= regel.adrSchock + serieMehr())) { id = 'adr'; satz = 'Hat er schon Adrenalin bekommen?'; }
         else if (!rs && flimmert && z.schocks >= 3 && !gegeben('amio').length) { id = 'amio'; satz = 'Hat er schon Amiodaron bekommen?'; }
         else if (fall.lyse || verlauf.ursacheNoetig && !z.behandelt.some(b => b.ok) && !laeuft('behandeln')) {
             // Ist der richtige Verdacht schon genannt, fragt sie nicht mehr danach. Beim Rettungssanitäter behandelt dann ihr Team.
@@ -486,6 +500,7 @@ function neu(o) {
         if (z.phase === 'erkennen') { const p = person('ich'); return p.aufgabe ? z.t + p.aufgabe.rest + 0.05 : null; }
         if (z.phase !== 'druecken' || z.stopp || z.schockWartet || !z.drueckt || z.offenerRhythmus || zeichen().bewegung || (z.uebergabe && z.uebergabe.offen) || z.anweisung) return null;
         const rz = rundeZeit(), laden = !aed && !regel.ohneVorladen && SCHOCKBAR[z.gesehen] && !z.defi.geladen && z.defi.laedtBis == null, ziele = [];
+        if (serieOffen() && rz != null && rz < 15) return null;                       // Zeit lassen, um gleich noch einmal nachzusehen (Schockserie)
         z.personen.forEach(p => { if (p.aufgabe) ziele.push(z.t + p.aufgabe.rest + 0.05); });
         if (z.gespraech) ziele.push(z.t + z.gespraech.rest + 0.05);
         if (z.defi.laedtBis != null) ziele.push(z.defi.laedtBis + 0.05);
@@ -525,7 +540,7 @@ function neu(o) {
             case 'fragen': return z.befunde[x] ? nein('Das hast du schon gefragt.') : z.gespraech ? nein('Warte kurz auf die Antwort.') : ja;
             case 'sehen': return !d ? nein(erst) : z.befunde[x] ? nein('Schon nachgesehen.') : laeuft('sehen', x) ? nein('Es wird gerade nachgesehen.') : ja;
             case 'vermuten': return !d ? nein(erst) : ja;
-            case 'behandeln': return !d ? nein(erst) : laeuft('behandeln') ? nein('Das läuft schon.') : z.behandelt.some(b => b.id === x) ? nein('Das ist schon erledigt.') : rs && ursache(x).nur ? nein(NUR_NOTSAN) : ursache(x).zugang && !z.zugang ? nein('Dafür braucht ihr erst einen Zugang.') : ja;
+            case 'behandeln': return !d ? nein(erst) : laeuft('behandeln') ? nein('Das läuft schon.') : z.behandelt.some(b => b.id === x) ? nein('Das ist schon erledigt.') : rs && ursache(x).nur ? nein(NUR_NOTSAN) : ursache(x).zugang && !z.zugang && !ohneZugang(x) ? nein('Dafür braucht ihr erst einen Zugang.') : ja;
             case 'laden': return aed ? nein('Der AED lädt von selbst.') : !d || z.stopp ? nein() : z.pads == null ? nein('Erst die Pads kleben.') : z.defi.geladen ? nein('Der Defi ist schon geladen.') : z.defi.laedtBis != null ? nein('Der Defi lädt schon.') : ja;
             case 'stopp': return !d || !z.drueckt ? nein('Es wird gerade nicht gedrückt.') : z.pads == null ? nein(aed ? 'Ohne Pads kann der AED nicht messen.' : 'Ohne Pads siehst du keinen Rhythmus.') : z.schockWartet ? nein('Der Defi lädt gerade.') : ja;
             case 'entscheiden': return z.stopp && !z.stopp.entscheid && z.stopp.analyseBis == null ? ja : nein();
@@ -561,16 +576,16 @@ function neu(o) {
                 return { id: 'ungeprueft', satz: 'Warte. Erst ' + (teile.length ? teile.join(', ') + ' und die Atmung prüfen.' : 'die Atmung prüfen, höchstens 10 Sekunden.'), lehre: 'Vor dem ersten Druck prüfst du die Atmung, höchstens 10 Sekunden.' };
             }
             case 'atemurteil': return x === 'normal' ? { id: 'atmungFalsch', satz: 'Warte. ' + KEINE_ATMUNG, lehre: KEINE_ATMUNG } : null;
-            case 'stopp': { const rz = rundeZeit(); return rz != null && rz < ZU_FRUEH_BIS && !zeichen().bewegung && !(regel.pulsBeiCo2 && !aed && zeichen().co2) ? { id: 'zuFrueh', satz: aed ? 'Noch nicht. Erst 2 Minuten drücken, dann den AED messen lassen.' : 'Noch nicht. Erst 2 Minuten drücken, dann nachsehen.', lehre: aed ? 'Erst 2 Minuten drücken, dann den AED messen lassen.' : 'Erst 2 Minuten drücken, dann den Rhythmus prüfen.' } : null; }
+            case 'stopp': { const rz = rundeZeit(); return rz != null && rz < ZU_FRUEH_BIS && !zeichen().bewegung && !serieOffen() && !(regel.pulsBeiCo2 && !aed && zeichen().co2) ? { id: 'zuFrueh', satz: aed ? 'Noch nicht. Erst 2 Minuten drücken, dann den AED messen lassen.' : 'Noch nicht. Erst 2 Minuten drücken, dann nachsehen.', lehre: aed ? 'Erst 2 Minuten drücken, dann den AED messen lassen.' : 'Erst 2 Minuten drücken, dann den Rhythmus prüfen.' } : null; }
             case 'entscheiden':
                 if (x === 'schock' && !schockbar()) return geordnet() ? { id: 'schockFalsch', satz: 'Halt! Das sind geordnete Zacken. Taste erst den Puls.', lehre: 'Ein geordneter Rhythmus wird nicht geschockt. Erst den Puls tasten.' } : { id: 'schockFalsch', satz: 'Halt! Das ist eine Nulllinie. Hier hilft kein Schock.', lehre: 'Eine Nulllinie wird nicht geschockt.' };
                 if (x === 'kein' && schockbar()) return { id: 'schockVerpasst', satz: 'Warte! ' + flimmern + ' Das braucht einen Schock.', lehre: 'Kammerflimmern und pulslose ventrikuläre Tachykardie werden geschockt.' };
-                if (x === 'kein' && pulsDran()) return { id: 'pulsVergessen', satz: 'Warte! Das ist ein geordneter Rhythmus. Taste erst den Puls.', lehre: 'Bei einem geordneten Rhythmus tastest du den Puls.' };
+                if (x === 'kein' && pulsDran() && !weiterErlaubt()) return { id: 'pulsVergessen', satz: 'Warte! Das ist ein geordneter Rhythmus. Taste erst den Puls.', lehre: 'Bei einem geordneten Rhythmus tastest du den Puls.' };
                 if (x === 'puls' && !geordnet()) return { id: 'pulsUnnoetig', satz: 'Nicht den Puls tasten! ' + (schockbar() ? flimmern : 'Das ist eine Nulllinie.'), lehre: 'Den Puls tastest du nur bei einem geordneten Rhythmus.' };
                 return null;
             case 'puls': return z.stopp && z.stopp.schock ? { id: 'pulsNachSchock', satz: 'Nein, jetzt sofort weiterdrücken!', lehre: 'Nach dem Schock wird sofort weitergedrückt, ohne Pulskontrolle.' } : null;
             case 'weiter': return z.stopp && z.stopp.puls === 'ja' ? aed ? { id: 'drueckenTrotzPuls', satz: 'Halt! ' + ER + ' atmet wieder. Nicht mehr drücken.', lehre: 'Atmet jemand wieder normal, hörst du auf zu drücken.' } : { id: 'drueckenTrotzPuls', satz: 'Halt! Der Puls ist da. Nicht mehr drücken.', lehre: 'Ist der Puls da, hörst du auf zu drücken.' } : null;
-            case 'adrGeben': { const u = pruefeGabe('adr', 1); return u.id ? { id: u.id, satz: u.satz, lehre: u.id === 'adrOhneRhythmus' ? 'Erst den Rhythmus ansehen, dann über Adrenalin entscheiden.' : u.id === 'adrFrueh' ? 'Bei ' + flimmerName() + ' kommt Adrenalin erst nach dem ' + regel.adrSchock + '. Schock.' : 'Adrenalin gibst du ' + regel.abstandText + '.' } : null; }
+            case 'adrGeben': { const u = pruefeGabe('adr', 1); return u.id ? { id: u.id, satz: u.satz, lehre: u.id === 'adrOhneRhythmus' ? 'Erst den Rhythmus ansehen, dann über Adrenalin entscheiden.' : u.id === 'adrFrueh' ? 'Bei ' + flimmerName() + ' kommt Adrenalin erst nach dem ' + regel.adrSchock + '. Schock.' + (serieMehr() ? ' Die Schocks der Serie zählen dabei zusammen als ein Schock.' : '') : 'Adrenalin gibst du ' + regel.abstandText + '.' } : null; }
             case 'amioGeben': { const u = pruefeGabe('amio', x); return u.id ? { id: u.id, satz: u.satz, lehre: 'Amiodaron gibst du nur bei Kammerflimmern: 300 mg nach dem 3. und 150 mg nach dem 5. Schock.' } : null; }
             // Eingriffe am Patienten nur mit einem passenden Hinweis. Beatmung und Sauerstoff prüfen darf man immer, melden auch.
             case 'behandeln': { const u = ursache(x); return u.eingriff && !RICHTIG.includes(x) ? { id: 'behandeltBlind', satz: 'Warte. Dafür spricht bisher nichts. Frag und sieh erst nach.', lehre: 'Erst fragen und nachsehen, dann behandeln.' } : null; }
@@ -626,7 +641,7 @@ function neu(o) {
     // Beutel und Maske müssen weg, an der Atemwegshilfe bleibt der Beutel dran (Lektion 2.6)
     const WEG = () => 'Du: „' + (z.beatmung === 'bvm' ? 'Alle weg vom Patienten, Sauerstoff weg!' : 'Alle weg vom Patienten!') + '“';
     function stopp() {
-        const seit = rundeZeit(), zn = zeichen(), frueh = seit != null && seit < ZU_FRUEH_BIS && !zn.bewegung;
+        const seit = rundeZeit(), zn = zeichen(), frueh = seit != null && seit < ZU_FRUEH_BIS && !zn.bewegung && !serieOffen();
         z.kontrollen++; z.angesagt = false; z.offenerRhythmus = null; z.zurueck = null;
         z.stopp = { nr: z.kontrollen, seit: z.t, entscheid: null, analyseBis: null, analyse: null, pulsBis: null, puls: null, schock: false, vorgeladen: z.defi.geladen };
         if (frueh) {
@@ -654,12 +669,12 @@ function neu(o) {
     function entscheide(was, werId) {       // 'schock' | 'kein' | 'puls'
         const s = schockbar(), st = z.stopp, g = geordnet();
         st.entscheid = was;
-        const richtig = was === 'schock' ? s : was === 'puls' ? g : !s && !pulsDran();
+        const richtig = was === 'schock' ? s : was === 'puls' ? g : !s && (!pulsDran() || weiterErlaubt());
         z.entscheidungen.push({ nr: z.kontrollen, t: rund(z.t), was, rhythmus: z.gesehen, richtig, dauer: rund(z.t - st.seit) });
         const um = 'Um ' + uhr(z.t) + ' ';
         if (was === 'schock' && !s) fehler('schockFalsch', g ? um + 'wolltest du einen geordneten Rhythmus schocken. Taste zuerst den Puls.' : um + 'wolltest du eine Nulllinie schocken. Sie wird nicht geschockt, sofort weiterdrücken.');
         if (was === 'kein' && s) fehler('schockVerpasst', um + 'hast du ' + (z.rhythmus === 'VF' ? 'Kammerflimmern' : 'eine pulslose ventrikuläre Tachykardie') + ' nicht geschockt. Das braucht sofort einen Schock.');
-        if (was === 'kein' && pulsDran()) fehler('pulsVergessen', um + 'war ein geordneter Rhythmus zu sehen. Dann tastest du den Puls.');
+        if (was === 'kein' && pulsDran() && !weiterErlaubt()) fehler('pulsVergessen', um + 'war ein geordneter Rhythmus zu sehen. Dann tastest du den Puls.');
         if (was === 'puls') { if (!richtig) fehler('pulsUnnoetig', um + 'hast du bei ' + (z.rhythmus === 'ASY' ? 'einer Nulllinie' : z.rhythmus === 'VF' ? 'Kammerflimmern' : 'einer ventrikulären Tachykardie') + ' den Puls getastet. Das kostet nur Zeit.'); pulsTasten(); }
         if (was === 'kein') { log('Du: „Nicht schockbar, weiterdrücken!“' + (z.defi.geladen || z.defi.laedtBis != null ? ' Der Defi wird entladen.' : ''), 'gut'); z.defi.geladen = false; z.defi.laedtBis = null; weiter(werId); }
         if (was === 'schock') {
@@ -675,6 +690,8 @@ function neu(o) {
     function schock() {
         const s = schockbar();
         z.schocks++; z.schockT.push(rund(z.t)); z.stopp.schock = true; z.defi.geladen = false;
+        // Der erste Schock gehört zur Serie, wenn er gleich auf die erste Kontrolle folgt. Jeder weitere, solange er innerhalb einer Minute kommt und davor keine Lücke war.
+        if (serieGeht() && z.gesehen === 'VF' && (z.schocks === 1 ? z.kontrollen === 1 : z.serie === z.schocks - 1 && z.schocks <= regel.schockserie && z.t - z.schockT[z.schocks - 2] < 2 * SERIE_ZEIT)) z.serie = z.schocks;
         if (!z.angesagt) fehler('nichtAngesagt', 'Um ' + uhr(z.t) + ' kam der Schock ohne laute Warnung. Vor jedem Schock rufst du: „Alle weg vom Patienten!“');
         log('Der ' + z.schocks + '. Schock ist abgegeben.' + (hilfe || aed ? ' Sofort weiterdrücken!' : ''), s ? 'gut' : 'warn');
         if (s) nachSchock();
@@ -812,16 +829,18 @@ function neu(o) {
         } else {
             const flimmert = !!SCHOCKBAR[z.gesehen], a = letzteAdr(), seit = a ? z.t - a.t : null;
             const steigt = zeichen().co2;          // Das CO₂ ist stark gestiegen: bis zur nächsten Kontrolle kein Hinweis auf Adrenalin
-            const adrFaellig = !steigt && z.kontrollen > 0 && (a ? seit >= ADR_DRAN : (!flimmert || z.schocks >= regel.adrSchock));
+            const adrFaellig = !steigt && z.kontrollen > 0 && (a ? seit >= ADR_DRAN : (!flimmert || z.schocks >= regel.adrSchock + serieMehr()));
             const adrBald = !steigt && z.kontrollen > 0 && (a ? seit >= ADR_BALD : true);
             const am = gegeben('amio').filter(g => g.art !== 'falsch').length, dosis = am === 0 && z.schocks >= 3 ? 300 : am === 1 && z.schocks >= 5 ? 150 : null;
             const bald = am === 0 && z.schocks === 2 ? 300 : am === 1 && z.schocks === 4 ? 150 : dosis;
             // Was bereitliegt und dran ist, kommt zuerst. Es dauert nur kurz, dafür löst Alex dich auch ab.
-            if (adrFaellig && z.zugang && z.auf.adr > 0 && !laeuft('adrGeben') && geht('adrGeben')) return R('adrGeben', a ? 'Das nächste Adrenalin ist fällig: ' + regel.abstandText + '.' : flimmert ? 'Nach dem ' + regel.adrSchock + '. Schock ist Adrenalin dran.' : 'Nicht schockbar und der Zugang liegt: Gib jetzt Adrenalin.');
+            if (adrFaellig && z.zugang && z.auf.adr > 0 && !laeuft('adrGeben') && geht('adrGeben')) return R('adrGeben', a ? 'Das nächste Adrenalin ist fällig: ' + regel.abstandText + '.' : flimmert ? (serieMehr() ? 'Für Adrenalin zählt die Serie als ein Schock. Jetzt ist es dran.' : 'Nach dem ' + regel.adrSchock + '. Schock ist Adrenalin dran.') : 'Nicht schockbar und der Zugang liegt: Gib jetzt Adrenalin.');
             if (flimmert && dosis && z.auf['amio' + dosis] > 0 && z.zugang && !laeuft('amioGeben', dosis) && geht('amioGeben')) return R('amioGeben', 'Jetzt ist Amiodaron ' + dosis + ' mg dran.', dosis);
             if (z.zurueck && freie().some(p => p.id === 'ich')) return R('warten', z.zurueck.neu ? 'Gleich löst du beim Drücken ab.' : 'Gleich drückst du wieder.');
             const eilt = adrFaellig || flimmert && z.schocks >= regel.adrSchock - 1, z2 = z.ivVersuche >= 2 ? 'io' : 'iv';
             if (!z.zugang && !laeuft('iv') && !laeuft('io') && (eilt ? geht(z2) : ohneMich(z2))) return z2 === 'io' ? R('io', 'Zweimal hat die Vene nicht geklappt: jetzt in den Knochen.') : R('iv', z.ivVersuche ? 'Versuch es noch einmal an einer anderen Vene.' : 'Leg einen Zugang in die Vene.');
+            // Nach der Schockserie kommt zuerst das Amiodaron, das Adrenalin hat noch Zeit (Niedersachsen, NUN 2026, S. 27)
+            if (serieMehr() && !adrFaellig && flimmert && dosis && z.auf['amio' + dosis] === 0 && !laeuft('amioAuf', dosis) && !laeuft('amioGeben', dosis) && geht('amioAuf', dosis)) return R('amioAuf', 'Nach dem ' + (dosis === 300 ? 3 : 5) + '. Schock braucht ihr Amiodaron ' + dosis + ' mg.', dosis);
             if (adrBald && z.auf.adr === 0 && !laeuft('adrAuf') && !laeuft('adrGeben') && geht('adrAuf')) return R('adrAuf', adrFaellig ? 'Adrenalin ist dran: aufziehen.' : 'Zieh Adrenalin schon auf, dann ist es rechtzeitig bereit.');
             const co2 = z.kapno == null && z.beatmung && !laeuft('kapno') && !laeuft('sga') && geht('kapno') ? R('kapno', 'Miss das CO₂ (Kapnographie). Es zeigt, wie gut ihr drückt.') : null;
             if (co2 && !dosis) return co2;
@@ -941,13 +960,15 @@ function neu(o) {
         if (!rs) {
             neu();
             const adr = gegeben('adr'), amio = gegeben('amio'), bis = z.kreislaufSeit != null ? z.kreislaufSeit : ende;      // ab da braucht es kein Adrenalin mehr
-            const nichtSchockbar = z.namen.find(n => n.rhythmus === 'PEA' || n.rhythmus === 'ASY'), nachSchockT = z.schockT[regel.adrSchock - 1];
+            const nichtSchockbar = z.namen.find(n => n.rhythmus === 'PEA' || n.rhythmus === 'ASY'), nachSchockT = z.schockT[regel.adrSchock - 1 + serieMehr()];
             const flimmertNach = ab => e.some(x => x.t > ab && SCHOCKBAR[x.rhythmus]);
             // Ohne Zugang geht kein Adrenalin. Er darf aber höchstens 150 Sekunden dauern, je geplatzter Vene 80 mehr. Sonst kommt das Adrenalin deshalb zu spät.
-            const mitZugang = t0 => z.zugangT != null ? Math.max(t0, Math.min(z.zugangT, t0 + 150 + 80 * Math.min(z.ivVersuche, fall.ivFehlversuche || 0))) : t0;
+            // Naloxon vor dem Zugang (regel.naloxon) bindet eine Person. Seine Dauer kommt zur Frist dazu, sonst wäre das erste Adrenalin deshalb zu spät.
+            const vorweg = !rs && regel.naloxon && istNaloxon() && z.behandelt.some(b => b.id === 'intoxikation' && b.t > 0 && (z.zugangT == null || b.t <= z.zugangT)) ? ursache('intoxikation').dauer : 0;
+            const mitZugang = t0 => z.zugangT != null ? Math.max(t0, Math.min(z.zugangT, t0 + 150 + vorweg + 80 * Math.min(z.ivVersuche, fall.ivFehlversuche || 0))) : t0 + vorweg;
             const a1 = nichtSchockbar ? mitZugang(nichtSchockbar.t) : null;
             const a2 = nachSchockT != null && e.some(x => SCHOCKBAR[x.rhythmus]) ? mitZugang(nachSchockT) : null, ab = a1 == null ? a2 : a2 == null ? a1 : Math.min(a1, a2);
-            const wann = ab != null && ab === a1 ? 'Bei Nulllinie und PEA legst du sofort den Zugang und gibst es gleich danach.' : 'Bei Kammerflimmern gibst du es ' + (landBekannt ? 'in deinem Bundesland ' : '') + 'nach dem ' + regel.adrSchock + '. Schock.';
+            const wann = ab != null && ab === a1 ? 'Bei Nulllinie und PEA legst du sofort den Zugang und gibst es gleich danach.' : 'Bei Kammerflimmern gibst du es ' + (landBekannt ? 'in deinem Bundesland ' : '') + 'nach dem ' + regel.adrSchock + '. Schock.' + (serieMehr() ? ' Die Schocks der Serie zählen dabei zusammen als ein Schock.' : '');
             if (!adr.length) {
                 if (ab != null && bis - ab > (z.zugangT == null ? 120 : ab === z.zugangT ? 110 : 75)) minus('schlecht', 82, 'Adrenalin fehlte. ' + wann, ab);
                 else if (regulaer) t.push('Medikamente waren noch nicht nötig.'); else nochNicht();
@@ -993,7 +1014,8 @@ function neu(o) {
         neu();
         const erste = z.namen.length ? z.namen[0].t : null, blind = z.behandelt.filter(x => !x.ok && ursache(x.id).eingriff);
         if (RICHTIG.length) {
-            const b = z.behandelt.find(x => x.ok && !x.team), gefunden = z.verdachtListe.find(x => x.richtig), kurz = z.t < 360 && z.rosc != null, u = ursache(b ? b.id : gefunden ? gefunden.id : RICHTIG[0]);
+            // Vor Minute 6 zurück: erkannt reicht. Mit einer Schockserie fallen die Schocks früher, dafür gibt es 45 Sekunden je zusätzlichem Schock der Serie dazu.
+            const b = z.behandelt.find(x => x.ok && !x.team), gefunden = z.verdachtListe.find(x => x.richtig), kurz = z.t < 360 + 45 * serieMehr() && z.rosc != null, u = ursache(b ? b.id : gefunden ? gefunden.id : RICHTIG[0]);
             const kann = !(rs && u.nur), gesagt = z.lyseT != null, noetig = !!(verlauf.ursacheNoetig || fall.lyse), g = x => noetig ? 88 : x, war = (RICHTIG.length > 1 ? 'Infrage kamen: ' : 'Es war: ') + reihe(RICHTIG.map(id => ursache(id).name + ' (' + ursache(id).fach + ')')) + '.';
             const dachte = z.verdachtListe.map(x => ursache(x.id).denk).filter((x, i, l) => l.indexOf(x) === i);
             const gelobt = () => { if (z.anstoss && z.anstoss.id === 'ursache' && gefunden && gefunden.t > z.anstoss.t) minus('mittel', 28, 'Die Notärztin musste euch erst auf die Ursache bringen. Sucht sie, sobald die ersten Handgriffe laufen.', erste); else if (!blind.length) plus(3, 'Du hast die Ursache gefunden: ' + u.name + '.'); };

@@ -107,7 +107,7 @@ function oeffnen(o) {
         '<header class="rea-kopf"></header>' +
         '<section class="rea-szene"></section>' +
         '<section class="rea-monitor"><canvas></canvas><div class="rea-werte"></div></section>' +
-        '<section class="rea-buehne"><div class="rea-boden"></div><p class="rea-bildfehler" hidden>Das Bild lädt nicht. Die Übung läuft trotzdem.</p><div class="rea-figur"></div><svg class="rea-ring" aria-hidden="true"><path class="bahn"/><path class="lauf"/></svg><div class="rea-frist"></div><div class="rea-team"></div></section>' +
+        '<section class="rea-buehne"><div class="rea-boden"></div><p class="rea-bildfehler" hidden>Das Bild lädt nicht. Die Übung läuft trotzdem.</p><div class="rea-figur"></div><svg class="rea-ring" aria-hidden="true"><path class="bahn"/><path class="lauf"/></svg><span class="rea-ki">Mit KI erstellt</span><div class="rea-frist"></div><div class="rea-team"></div></section>' +
         '<section class="rea-log" aria-hidden="true"></section>' +
         '<section class="rea-wort"></section>' +
         '<section class="rea-feld"></section>' +
@@ -759,6 +759,11 @@ function oeffnen(o) {
         el.buehne.style.setProperty('--h', h + 'px'); el.buehne.style.setProperty('--b', b + 'px');
         const g = Math.min(Math.max(h * 2.95, Math.min(b * 1.02, h * 3.9)), b / 0.34); // zuletzt: Ist das Bild höher als breit, bleibt der Brustkorb mit den Händen trotzdem zu sehen
         el.figur.style.setProperty('--g', g.toFixed(0) + 'px'); el.figur.style.setProperty('--x', (g * 1.0 <= b ? (b - g) / 2 : -g * 0.03).toFixed(0) + 'px');
+        // KI-Schild oben links: eine Zeile, zwei Zeilen oder ganz flach am Rand, je nachdem, wo Kopf und Beatmungsbeutel liegen (der Beutel reicht
+        // auf niedrigen Bühnen bis an den oberen Rand). Auf schmalen Bühnen (unter 345) nie flach neben der Uhr: Dort stieße es an ihren längsten Text
+        const kopfOben = h / 2 - g * 0.056, kopfLinks = (g <= b ? (b - g) / 2 : -g * 0.03) + g * 0.05, eine = b >= 345 && (h >= 270 || kopfLinks >= 97);
+        const zwei = !eine && !(b >= 345 && h < 150 && kopfLinks < 53) && (kopfOben >= 37 || kopfLinks >= 53);
+        el.buehne.classList.toggle('ki-zwei', zwei); el.buehne.classList.toggle('ki-flach', !eine && !zwei);
         const s = 4, R = 15, d = 'M' + b / 2 + ',' + s + ' H' + (b - s - R) + ' A' + R + ',' + R + ' 0 0 1 ' + (b - s) + ',' + (s + R) + ' V' + (h - s - R) + ' A' + R + ',' + R + ' 0 0 1 ' + (b - s - R) + ',' + (h - s) + ' H' + (s + R) + ' A' + R + ',' + R + ' 0 0 1 ' + s + ',' + (h - s - R) + ' V' + (s + R) + ' A' + R + ',' + R + ' 0 0 1 ' + (s + R) + ',' + s + ' Z';
         el.ring.setAttribute('viewBox', '0 0 ' + b + ' ' + h); [el.bahn, el.ringLauf].forEach(p => { p.setAttribute('d', d); p.setAttribute('pathLength', '1'); });
     }

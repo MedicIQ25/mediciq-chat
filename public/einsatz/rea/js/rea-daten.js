@@ -16,25 +16,31 @@
 // atemwegBeiBedarf: Atemwegshilfe nur, wenn die Beatmung mit Beutel und Maske nicht reicht (RLP S. 35 und 36)
 // amio2Kann: Amiodaron 150 mg nach dem 5. Schock ist möglich, aber keine Pflicht (RLP S. 35, Saarland S. 16)
 // energieFest: fest vorgegebene Energie, sie wird auch später nicht gesteigert (Thüringen S. 29)
+// schockserie: Beginnt das Kammerflimmern vor euren Augen und kleben die Pads schon, sind so viele Schocks direkt hintereinander richtig (Niedersachsen,
+//   NUN 2026, S. 27). Für das Adrenalin zählen sie zusammen als ein Schock, für das Amiodaron zählt jeder einzeln.
+// pulsNurBeiZeichen: Bei einem geordneten Rhythmus ist auch Weiterdrücken richtig, solange das CO₂ gemessen wird und nicht stark steigt und kein
+//   Lebenszeichen da ist (Hessen K12, S. 17). Tasten bleibt richtig. Ohne CO₂-Messung bleibt die Pulskontrolle Pflicht.
+// naloxon: Naloxon geht auch ohne Zugang, Menge und Weg nennt das Land. Rheinland-Pfalz D 7, S. 82 · Schleswig-Holstein 10.0, S. 97 ·
+//   Bremer Fibel 2024, PDF-S. 39 · Berlin SOP V 35, PDF-S. 82 und 83 · Bayern, Medikamente S. 2 · Thüringen 2026/27, PDF-S. 58 und 72
 const Q6 = 'SAA/BPR 2025: Reanimation Erwachsene (S. 85), Epinephrin (S. 49), Amiodaron (S. 44)';
 const L6 = { adrSchock: 3, abstandText: 'alle 4 Minuten', ladenZuerst: true, quelle: Q6 };
 const LAENDER = {
     'Baden-Württemberg': L6,
-    'Bayern': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Bayern, Medikamentenblatt Epinephrin (22.10.2025)' },
-    'Berlin': { adrSchock: 2, abstandText: 'alle 4 Minuten', quelle: 'Berlin, SOP V 01 Reanimation (S. 14 und 15)' },
+    'Bayern': { naloxon: { mg: '1,8', weg: 'in die Nase' }, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Bayern, Medikamentenblatt Epinephrin (22.10.2025)' },
+    'Berlin': { naloxon: { mg: '0,8', weg: 'in den Muskel' }, adrSchock: 2, abstandText: 'alle 4 Minuten', quelle: 'Berlin, SOP V 01 Reanimation (S. 14 und 15)' },
     'Brandenburg': L6,
-    'Bremen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Bremen, S. 18' },
-    'Hamburg': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'ERC-Leitlinien 2025 (kein eigenes Landesdokument)' },
-    'Hessen': { pulsBeiCo2: true, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Hessen, Algorithmus K12 (S. 17)' },
+    'Bremen': { naloxon: { mg: '0,4', weg: 'in den Muskel' }, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Bremen, S. 18' },
+    'Hamburg': L6,   // Vorgaben der Feuerwehr nicht öffentlich: geübt wird mit SAA und BPR 2025
+    'Hessen': { pulsBeiCo2: true, pulsNurBeiZeichen: true, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Hessen, Algorithmus K12 (S. 17)' },
     'Mecklenburg-Vorpommern': L6,
-    'Niedersachsen': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Niedersachsen, Versorgungspfade (S. 28)' },
+    'Niedersachsen': { schockserie: 3, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Niedersachsen, Versorgungspfade (S. 27 und 28)' },
     'NRW': L6,
-    'Rheinland-Pfalz': { pulsAb: 2, ohneVorladen: true, vektorAb: 3, atemwegBeiBedarf: true, amio2Kann: true, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Rheinland-Pfalz, Algorithmus Z1 (S. 35)' },
+    'Rheinland-Pfalz': { pulsAb: 2, ohneVorladen: true, vektorAb: 3, atemwegBeiBedarf: true, amio2Kann: true, naloxon: { mg: '0,8', weg: 'in den Muskel' }, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Rheinland-Pfalz, Algorithmus Z1 (S. 35)' },
     'Saarland': { amio2Kann: true, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Saarland, Medizinische Kompetenz: Adrenalin (S. 13), Amiodaron (S. 16), Manuelle Defibrillation (S. 37)' },
     'Sachsen': L6,
     'Sachsen-Anhalt': L6,
-    'Schleswig-Holstein': { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Schleswig-Holstein, Medikamentenblatt Adrenalin (S. 69)' },
-    'Thüringen': { energieFest: '200 Joule', adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Thüringen, Reanimation Erwachsene (S. 65)' }
+    'Schleswig-Holstein': { naloxon: { mg: '0,8', weg: 'in den Muskel' }, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Schleswig-Holstein, Medikamentenblatt Adrenalin (S. 69)' },
+    'Thüringen': { energieFest: '200 Joule', naloxon: { mg: '0,4', weg: 'in die Nase' }, adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'Thüringen, Reanimation Erwachsene (S. 65)' }
 };
 const LAND_SONST = { adrSchock: 3, abstandText: 'alle 3 bis 5 Minuten', quelle: 'ERC-Leitlinien 2025' };
 
@@ -91,9 +97,10 @@ const URSACHEN = [
 ];
 // Nur im echten Einsatz: Manche Fälle brauchen bei derselben Ursache eine andere Behandlung. fall.anders = { intoxikation: 'melden' }
 // melden: kein Gegenmittel im Rettungsdienst · glukose: 8 bis 10 g i.v. (SAA Glucose) · kuehlen: Hitzschlag (Lektion 8.11). Zeiten geschätzt.
+// gegenmittel: So erkennt der Kern, dass das Gegenmittel hier Naloxon ist (Landesregel naloxon). Eine Szene trägt es selbst (Parkbank).
 const BEHANDLUNG = {
     melden:   Object.assign({ kurz: null, eingriff: null, nur: null, zugang: false }, MELDEN),
-    naloxon:  { knopf: 'Naloxon geben', kurz: null, ich: 'Ich gebe Naloxon.', an: '{n}, gib Naloxon!', ok: 'Naloxon. Gebe ich.', fertig: 'Naloxon ist drin.', eingriff: 'Naloxon gegeben' },
+    naloxon:  { gegenmittel: 'naloxon', knopf: 'Naloxon geben', kurz: null, ich: 'Ich gebe Naloxon.', an: '{n}, gib Naloxon!', ok: 'Naloxon. Gebe ich.', fertig: 'Naloxon ist drin.', eingriff: 'Naloxon gegeben' },
     glukose:  { dauer: 60, knopf: 'Glukose geben', kurz: null, ich: 'Ich gebe Glukose in den Zugang.', an: '{n}, gib Glukose in den Zugang!', ok: 'Glukose. Gebe ich.', fertig: 'Die Glukose ist drin.', du: 'du spritzt', er: 'spritzt', vorOrt: true, nur: 'notsan', zugang: true },
     kuehlen:  { dauer: 60, knopf: 'Kühlen', kurz: null, ich: 'Ich mache die Haut nass und lege Kältepacks an.', an: '{n}, mach die Haut nass und leg Kältepacks an!', ok: 'Kühlen. Mache ich.', fertig: 'Die Haut ist nass, Kältepacks liegen an Hals, Achseln und Leisten.', du: 'du kühlst', er: 'kühlt', vorOrt: true }
 };
@@ -160,7 +167,7 @@ const SZENEN = [
         id: 'parkbank', fuer: ['notsan', 'rs'], titel: 'Reglos auf der Parkbank', ort: 'Park', wer: 'Mann, 30 Jahre', figur: 'mann', w: false,
         lage: 'Ein Spaziergänger hat den Notruf gewählt. Der Mann liegt neben einer Parkbank und bewegt sich nicht. Die Umgebung ist sicher.',
         lageRs: 'Ihr seid mit dem KTW in der Nähe und als Erste da. Der Mann liegt neben einer Parkbank und bewegt sich nicht. Die Umgebung ist sicher.',
-        beginn: 'finden', rhythmus: 'ASY', ursache: 'intoxikation', belege: ['davor', 'haut'], tipp: 'Schaut euch einmal die Pupillen an.',
+        beginn: 'finden', rhythmus: 'ASY', ursache: 'intoxikation', gegenmittel: 'naloxon', belege: ['davor', 'haut'], tipp: 'Schaut euch einmal die Pupillen an.',
         mund: 'Im Mund ist Erbrochenes.', atmung: 'Der Brustkorb bewegt sich kaum. Einmal schnappt er nach Luft, dann nichts mehr.',
         verlauf: { ursacheNoetig: true }, ekg: { rhythmus: 'sinusbrady', hf: 54 },
         fragen: {
