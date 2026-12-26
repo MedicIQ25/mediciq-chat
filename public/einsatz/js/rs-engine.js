@@ -1664,24 +1664,35 @@ function finishMission() {
     stopAllSounds();
     showEvaluation();
 
+    // Ohne Wartezeit: Wer sofort danach „Neuen Einsatz starten“ traf (auch mit einem Doppeldruck), lud neu und das Ergebnis war weg
     const fehlerLog = events.map(e => e.text);
-    setTimeout(() => {
-        try {
-            window.parent.postMessage({
-                typ: 'RS_SIMULATOR_ERGEBNIS',
-                ergebnisse: {
-                    x: ev.scoreX, a: ev.scoreA, b: ev.scoreB, c: ev.scoreC, d: ev.scoreD, e: ev.scoreE,
-                    gesamt: ev.overallScore,
-                    fallId: p.activeCase.id, kategorie: p.activeCategory, diagnose: p.activeCase.diagnosis,
-                    dauerSekunden: Math.round(elapsedSec()),
-                    fehlerLog: fehlerLog.length ? fehlerLog : ['Keine Fehler im Protokoll verzeichnet.'],
-                    luecke: (() => { try { return auswLuecke(); } catch (e) { return null; } })(), // Gruppe mit dem größten Abzug oder null
-                    ...(p.rea ? { rea: ReaAnschluss.kurz() } : {})
-                }
-            }, '*');
-        } catch (e) { console.error('Ergebnis konnte nicht gesendet werden:', e); }
-    }, 1000);
+    try {
+        window.parent.postMessage({
+            typ: 'RS_SIMULATOR_ERGEBNIS',
+            ergebnisse: {
+                x: ev.scoreX, a: ev.scoreA, b: ev.scoreB, c: ev.scoreC, d: ev.scoreD, e: ev.scoreE,
+                gesamt: ev.overallScore,
+                fallId: p.activeCase.id, kategorie: p.activeCategory, diagnose: p.activeCase.diagnosis,
+                dauerSekunden: Math.round(elapsedSec()),
+                fehlerLog: fehlerLog.length ? fehlerLog : ['Keine Fehler im Protokoll verzeichnet.'],
+                luecke: (() => { try { return auswLuecke(); } catch (e) { return null; } })(), // Gruppe mit dem größten Abzug oder null
+                ...(p.rea ? { rea: ReaAnschluss.kurz() } : {})
+            }
+        }, '*');
+    } catch (e) { console.error('Ergebnis konnte nicht gesendet werden:', e); }
+    auswertungRuhtBis = Date.now() + 700;
 }
+// Der zweite Druck eines Doppeldrucks auf den letzten Übergabe-Knopf löst nichts aus: Die Auswertung bliebe sonst nicht stehen,
+// und zweimal schnell die Eingabetaste würde zweimal auswerten und senden. Die Übergabe bleibt zu, solange die Auswertung offen ist
+// (gehaltene Eingabetaste)
+let auswertungRuhtBis = 0;
+const auswertungOffen = () => document.getElementById('eval-modal')?.classList.contains('hidden') === false;
+document.addEventListener('click', e => {
+    const fenster = e.target.closest?.('#eval-modal, #sinnhaft-modal');
+    if (!fenster || (Date.now() >= auswertungRuhtBis && !(fenster.id === 'sinnhaft-modal' && auswertungOffen()))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+}, true);
 
 function isDiagnosisCorrect() {
     const c = p.activeCase, sel = p.evaluation.selectedDiagnosis;
